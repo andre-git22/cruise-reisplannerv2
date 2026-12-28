@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v2.4.7</title>
+  <title>Cruise &amp; Stedentrip Planner v2.4.8</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -241,6 +241,7 @@
       border-color: #e6b0aa;
       background: #fdf2f1;
     }
+    .btn-danger:hover { background: #f9e1de; }
     .btn-sm {
       padding: 6px 10px;
       font-size: 0.8rem;
@@ -376,6 +377,7 @@
       flex-wrap: wrap;
       gap: 6px;
       margin-top: 8px;
+      align-items: center;
     }
 
     /* Map box */
@@ -571,7 +573,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v2.4.7</span>
+      <span class="badge badge-version" id="versionBadge">v2.4.8</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -595,7 +597,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.4.7</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.4.8</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -643,7 +645,7 @@
   <section id="tab-excursies" class="tab-panel">
     <div class="card">
       <h2>Excursies &amp; Zelfstandige DIY-routes</h2>
-      <p class="muted" style="margin-top:0;">Filter op type, bekijk stap-voor-stap draaiboeken of koppel een excursie direct aan een dag in Plan A.</p>
+      <p class="muted" style="margin-top:0;">Filter op type, bekijk stap-voor-stap draaiboeken of koppel een excursie direct aan een dag in Plan A (zonder duplicaten).</p>
       <div class="filter-row" id="excursionFilters">
         <button class="filter-btn active" data-filter="all" type="button">Alle</button>
         <button class="filter-btn" data-filter="diy" type="button">Zelfstandig</button>
@@ -695,6 +697,7 @@
       <h2>Beheer &amp; Sync</h2>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
         <button class="btn btn-accent" id="btnNewTripManage" type="button">+ Nieuwe reis (Intake-wizard)</button>
+        <button class="btn" id="btnOpenOverviewManage" type="button">Volledige Reis &amp; Totaalroute</button>
         <button class="btn" id="btnDuplicateTrip" type="button">Reis kopiëren</button>
         <button class="btn btn-primary" id="btnExportBackup" type="button">Backup maken (Exporteer JSON)</button>
         <button class="btn" id="btnRestoreBackup" type="button">Laatste backup herstellen</button>
@@ -703,7 +706,7 @@
 
     <div class="card">
       <h3>Synchroniseren / JSON importeren</h3>
-      <p class="muted" style="margin-top:0;">Importeert zowel canonieke <code>schemaVersion: "2.0"</code>-bestanden als bestaande/legacy reis-JSON's (inclusief <code>excursionsComparison</code>, <code>day.stops</code> en <code>checklist</code>). Er wordt altijd eerst een automatische backup gemaakt.</p>
+      <p class="muted" style="margin-top:0;">Importeert zowel canonieke <code>schemaVersion: "2.0"</code>-bestanden als bestaande/legacy reis-JSON's (inclusief <code>excursionsComparison</code>, <code>day.stops</code> en <code>checklist</code>). Bij <strong>Merge</strong> worden dagen, excursies, paklijst en <code>userState</code> op <code>updatedAt</code> samengevoegd. Er wordt altijd eerst een automatische backup gemaakt.</p>
       <div class="form-grid">
         <div>
           <label for="importMode">Importmodus</label>
@@ -907,8 +910,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.4.7';
-  const CACHE_VERSION = 'cst-planner-v2.4.7';
+  const APP_VERSION = '2.4.8';
+  const CACHE_VERSION = 'cst-planner-v2.4.8';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1227,6 +1230,20 @@
     });
   }
 
+  function idbClear(store) {
+    return new Promise((resolve) => {
+      if (!dbInstance) {
+        if (store === 'backups') MemoryStore.backups = [];
+        else MemoryStore[store] = {};
+        return resolve();
+      }
+      const tx = dbInstance.transaction(store, 'readwrite');
+      tx.objectStore(store).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  }
+
   /* ---------------- App State ---------------- */
   const State = {
     trips: [],
@@ -1293,16 +1310,82 @@
     showToast._t = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
-  /* ---------------- Import Adapter (v2.4.7) ---------------- */
+  /* ---------------- Merge Helpers (v2.4.8) ---------------- */
+  function mergeArrayById(existingArr, incomingArr) {
+    const map = new Map();
+    (Array.isArray(existingArr) ? existingArr : []).forEach(item => {
+      if (item && item.id) map.set(item.id, item);
+    });
+    (Array.isArray(incomingArr) ? incomingArr : []).forEach(item => {
+      if (item && item.id) map.set(item.id, item);
+    });
+    return Array.from(map.values());
+  }
+
+  function mergeTripData(existingTrip, incomingTrip) {
+    const mergedMeta = Object.assign({}, existingTrip.meta || {}, incomingTrip.meta || {});
+    const dayMap = new Map();
+    (Array.isArray(existingTrip.days) ? existingTrip.days : []).forEach(d => dayMap.set(d.id, d));
+    (Array.isArray(incomingTrip.days) ? incomingTrip.days : []).forEach(incDay => {
+      if (!dayMap.has(incDay.id)) {
+        dayMap.set(incDay.id, incDay);
+      } else {
+        const cur = dayMap.get(incDay.id);
+        dayMap.set(incDay.id, Object.assign({}, cur, incDay, {
+          planA: mergeArrayById(cur.planA, incDay.planA),
+          planB: mergeArrayById(cur.planB, incDay.planB)
+        }));
+      }
+    });
+    const mergedDays = Array.from(dayMap.values()).sort((a, b) => Number(a.dayNumber) - Number(b.dayNumber));
+    return Object.assign({}, existingTrip, incomingTrip, {
+      meta: mergedMeta,
+      days: mergedDays,
+      excursions: mergeArrayById(existingTrip.excursions, incomingTrip.excursions),
+      packingList: mergeArrayById(existingTrip.packingList, incomingTrip.packingList)
+    });
+  }
+
+  function mergeUserState(existingUs, incomingUs) {
+    if (!existingUs) return incomingUs;
+    if (!incomingUs) return existingUs;
+    const exTime = new Date(existingUs.updatedAt || 0).getTime();
+    const inTime = new Date(incomingUs.updatedAt || 0).getTime();
+    const newer = inTime >= exTime ? incomingUs : existingUs;
+    const older = inTime >= exTime ? existingUs : incomingUs;
+    return Object.assign({}, older, newer, {
+      planChoice: Object.assign({}, older.planChoice || {}, newer.planChoice || {}),
+      notes: Object.assign({}, older.notes || {}, newer.notes || {}),
+      checkedSlots: Object.assign({}, older.checkedSlots || {}, newer.checkedSlots || {}),
+      checkedPacking: Object.assign({}, older.checkedPacking || {}, newer.checkedPacking || {}),
+      customPacking: mergeArrayById(older.customPacking, newer.customPacking),
+      updatedAt: new Date(Math.max(exTime, inTime, Date.now())).toISOString()
+    });
+  }
+
+  /* ---------------- Import Adapter (v2.4.8) ---------------- */
   function normalizeImportedTrip(rawInput) {
     let source = rawInput;
+    let incomingUserStates = {};
     if (source && typeof source === 'object' && !Array.isArray(source)) {
-      if (source.tripData && typeof source.tripData === 'object') source = source.tripData;
+      if (source.userStates && typeof source.userStates === 'object') {
+        incomingUserStates = source.userStates;
+      }
+      if (Array.isArray(source.trips)) source = source.trips;
+      else if (source.tripData && typeof source.tripData === 'object') source = source.tripData;
       else if (source.trip && typeof source.trip === 'object') source = source.trip;
       else if (source.data && typeof source.data === 'object') source = source.data;
     }
     const items = Array.isArray(source) ? source : [source];
-    const report = { trips: [], totalExcursions: 0, tripLevelExcursions: 0, dayNestedExcursions: 0, packingItems: 0, warnings: [] };
+    const report = {
+      trips: [],
+      userStates: incomingUserStates,
+      totalExcursions: 0,
+      tripLevelExcursions: 0,
+      dayNestedExcursions: 0,
+      packingItems: 0,
+      warnings: []
+    };
 
     for (const raw of items) {
       if (!raw || typeof raw !== 'object') continue;
@@ -1458,18 +1541,26 @@
     return report;
   }
 
-  /* ---------------- Weather ---------------- */
+  /* ---------------- Weather (online-aware cache) ---------------- */
   async function fetchWeatherLabel(trip, day) {
     const cacheKey = trip.id + '|' + (day ? day.date : 'trip');
-    if (State.weatherCache[cacheKey]) return State.weatherCache[cacheKey];
+    const cached = State.weatherCache[cacheKey];
+    if (cached && cached.live) return cached.label;
+    if (cached && !navigator.onLine) return cached.label;
 
     const fallbackText = trip.meta.weather
       ? trip.meta.weather.slice(0, 48) + ' [Klimaatindicatie]'
       : 'Weer: geen klimaatdata [Offline]';
 
-    if (!navigator.onLine) return fallbackText;
+    if (!navigator.onLine) {
+      State.weatherCache[cacheKey] = { label: fallbackText, live: false };
+      return fallbackText;
+    }
     const coords = (trip.meta.anchorCoords && trip.meta.anchorCoords.length === 2) ? trip.meta.anchorCoords : null;
-    if (!coords) return fallbackText;
+    if (!coords) {
+      State.weatherCache[cacheKey] = { label: fallbackText, live: false };
+      return fallbackText;
+    }
 
     try {
       const url = 'https:' + '//api.open-meteo.com/v1/forecast?latitude=' + coords[0] + '&longitude=' + coords[1] + '&current_weather=true';
@@ -1479,18 +1570,19 @@
       if (data && data.current_weather) {
         const temp = Math.round(data.current_weather.temperature);
         const label = 'Actueel: ' + temp + '°C [Live Open-Meteo]';
-        State.weatherCache[cacheKey] = label;
+        State.weatherCache[cacheKey] = { label, live: true };
         return label;
       }
     } catch (_) {
       // Fall back quietly to climate indication
     }
-    State.weatherCache[cacheKey] = fallbackText;
+    State.weatherCache[cacheKey] = { label: fallbackText, live: false };
     return fallbackText;
   }
 
-  /* ---------------- Map Rendering (Leaflet + Offline SVG Fallback) ---------------- */
+  /* ---------------- Map Rendering (Offline SVG Fallback) ---------------- */
   function renderSvgMap(container, points, captionEl) {
+    if (!container) return;
     const valid = points.filter(p => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)));
     if (!valid.length) {
       container.innerHTML = '<div style="padding:20px;text-align:center;color:#5b6b79;">Geen coördinaten voor deze dag.</div>';
@@ -1530,13 +1622,17 @@
     if (captionEl) captionEl.textContent = valid.length + ' stops · hemelsbreed ~' + totalKm.toFixed(1) + ' km';
   }
 
-  function renderMapForPoints(points) {
-    const desk = document.getElementById('desktopMap');
-    const mob = document.getElementById('mobileMap');
-    const capD = document.getElementById('mapCaption');
-    const capM = document.getElementById('mapCaptionMobile');
-    renderSvgMap(desk, points, capD);
-    renderSvgMap(mob, points, capM);
+  function renderMapForActiveDayOnly() {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const us = getUserState(trip.id);
+    const day = trip.days.find(d => d.id === us.activeDayId) || trip.days[0];
+    if (!day) return;
+    const plan = us.planChoice[day.id] || 'A';
+    const slots = plan === 'B' ? (Array.isArray(day.planB) ? day.planB : []) : (Array.isArray(day.planA) ? day.planA : []);
+    const pts = slots.length ? slots : (Array.isArray(day.planA) ? day.planA : []);
+    renderSvgMap(document.getElementById('desktopMap'), pts, document.getElementById('mapCaption'));
+    renderSvgMap(document.getElementById('mobileMap'), pts, document.getElementById('mapCaptionMobile'));
   }
 
   /* ---------------- UI Rendering ---------------- */
@@ -1629,6 +1725,7 @@
           (s.description ? '<p class="muted" style="margin:4px 0;">' + escapeHtml(s.description) + '</p>' : '') +
           '<div class="slot-actions">' +
           (mapsUrl ? '<a class="btn btn-sm" href="' + escapeHtml(mapsUrl) + '" target="_blank" rel="noopener">Apple Kaarten</a>' : '') +
+          '<button class="btn btn-sm btn-danger btn-remove-slot" data-slot-id="' + escapeHtml(s.id) + '" data-plan="' + escapeHtml(plan) + '" type="button">Verwijder</button>' +
           '</div>' +
           '</div>';
       }).join('');
@@ -1671,6 +1768,19 @@
       });
     });
 
+    wrap.querySelectorAll('.btn-remove-slot').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const slotId = btn.dataset.slotId;
+        const pKey = btn.dataset.plan === 'B' ? 'planB' : 'planA';
+        if (Array.isArray(day[pKey])) {
+          day[pKey] = day[pKey].filter(item => item.id !== slotId);
+          await saveTrip(trip);
+          showToast('Tijdslot verwijderd');
+          renderDayPlan();
+        }
+      });
+    });
+
     const noteEl = document.getElementById('dayNoteArea');
     if (noteEl) {
       noteEl.addEventListener('input', () => {
@@ -1679,7 +1789,7 @@
       });
     }
 
-    renderMapForPoints(slots.length ? slots : (day.planA || []));
+    renderMapForActiveDayOnly();
 
     fetchWeatherLabel(trip, day).then(label => {
       const wb = document.getElementById('weatherBadgeDay');
@@ -1749,22 +1859,31 @@
         const ex = trip.excursions.find(e => e.id === excId);
         if (!day || !ex) return;
         day.planA = Array.isArray(day.planA) ? day.planA : [];
-        day.planA.push({
-          id: deterministicId(day.id + '-exc', ex.name, Date.now()),
-          time: '10:00',
-          title: ex.name,
-          description: ex.note || ex.diy || '',
-          location: ex.name,
-          lat: ex.diyGuide && ex.diyGuide.startPoint ? ex.diyGuide.startPoint.lat : (trip.meta.anchorCoords ? trip.meta.anchorCoords[0] : null),
-          lng: ex.diyGuide && ex.diyGuide.startPoint ? ex.diyGuide.startPoint.lng : (trip.meta.anchorCoords ? trip.meta.anchorCoords[1] : null),
-          mode: 'walk',
-          cost: ex.estimatedCost || ''
-        });
-        await saveTrip(trip);
+        const slotId = deterministicId(day.id + '-exc', ex.name);
+        const alreadyExists = day.planA.some(item => item.id === slotId);
+        if (alreadyExists) {
+          showToast('"' + ex.name + '" staat al op Dag ' + day.dayNumber);
+        } else {
+          const coords = ex.diyGuide && ex.diyGuide.startPoint
+            ? [ex.diyGuide.startPoint.lat, ex.diyGuide.startPoint.lng]
+            : lookupCoords(ex.name, trip.meta.anchorCoords || null);
+          day.planA.push({
+            id: slotId,
+            time: '10:00',
+            title: ex.name,
+            description: ex.note || ex.diy || '',
+            location: ex.name,
+            lat: coords ? coords[0] : null,
+            lng: coords ? coords[1] : null,
+            mode: 'walk',
+            cost: ex.estimatedCost || ''
+          });
+          await saveTrip(trip);
+          showToast('"' + ex.name + '" gekoppeld aan Dag ' + day.dayNumber);
+        }
         const us = getUserState(trip.id);
         us.activeDayId = day.id;
         await saveUserState(trip.id);
-        showToast('"' + ex.name + '" gekoppeld aan Dag ' + day.dayNumber);
         switchTab('dagplan');
       });
     });
@@ -1840,7 +1959,7 @@
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabId));
     document.querySelectorAll('.nav-btn, .bnav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
     if (tabId === 'dagplan') renderDayPlan();
-    if (tabId === 'kaart') renderDayPlan();
+    if (tabId === 'kaart') renderMapForActiveDayOnly();
     if (tabId === 'excursies') renderExcursions();
     if (tabId === 'overzicht') renderOverview();
     if (tabId === 'paklijst') renderPacking();
@@ -1901,7 +2020,7 @@
     });
   }
 
-  /* ---------------- Import Handling ---------------- */
+  /* ---------------- Import Handling (v2.4.8 true merge) ---------------- */
   async function handleJsonImport(text) {
     let parsed;
     try {
@@ -1919,12 +2038,19 @@
       const idx = State.trips.findIndex(x => x.id === t.id);
       if (idx >= 0) {
         if (mode === 'replace') State.trips[idx] = t;
-        else State.trips[idx] = Object.assign({}, State.trips[idx], t);
+        else State.trips[idx] = mergeTripData(State.trips[idx], t);
+        await saveTrip(State.trips[idx]);
       } else {
         State.trips.push(t);
         added++;
+        await saveTrip(t);
       }
-      await saveTrip(t);
+      if (report.userStates && report.userStates[t.id]) {
+        State.userStates[t.id] = mode === 'replace'
+          ? report.userStates[t.id]
+          : mergeUserState(State.userStates[t.id], report.userStates[t.id]);
+        await idbPut('userState', State.userStates[t.id]);
+      }
       State.activeTripId = t.id;
     }
 
@@ -1974,6 +2100,8 @@
     document.querySelectorAll('.nav-btn, .bnav-btn').forEach(b => {
       b.addEventListener('click', () => switchTab(b.dataset.tab));
     });
+
+    document.getElementById('btnOpenOverviewManage').addEventListener('click', () => switchTab('overzicht'));
 
     document.querySelectorAll('#excursionFilters .filter-btn').forEach(b => {
       b.addEventListener('click', () => {
@@ -2027,6 +2155,7 @@
       const numDays = Math.max(1, Math.min(30, Number(document.getElementById('inDays').value || 5)));
       const startStr = document.getElementById('inStart').value;
       const anchor = type === 'cruise' ? (document.getElementById('inRegion').value || 'Cruise Terminal') : (document.getElementById('inAnchor').value || document.getElementById('inDest').value || 'Centrum');
+      const anchorCoords = lookupCoords(anchor, [36.7213, -4.4214]);
       const tripId = deterministicId('trip', title, Date.now());
       const days = [];
       for (let i = 1; i <= numDays; i++) {
@@ -2040,12 +2169,15 @@
       }
       State.intakeExcursions.forEach(ex => {
         if (ex.dayNumber && days[ex.dayNumber - 1]) {
+          const excCoords = lookupCoords(ex.name, anchorCoords);
           days[ex.dayNumber - 1].planA.push({
             id: deterministicId('slot', ex.name, ex.dayNumber),
             time: ex.time || '10:00',
             title: ex.name,
             description: ex.type,
             location: ex.name,
+            lat: excCoords ? excCoords[0] : null,
+            lng: excCoords ? excCoords[1] : null,
             mode: 'walk',
             cost: ex.estimatedCost || ''
           });
@@ -2059,7 +2191,7 @@
           title,
           subtitle: document.getElementById('inTravelers').value + ' · ' + document.getElementById('inBudget').value,
           anchor,
-          anchorCoords: lookupCoords(anchor, [36.7213, -4.4214]),
+          anchorCoords,
           weather: '',
           allAboardBufferMin: Number(document.getElementById('inBuffer').value || 90)
         },
@@ -2102,9 +2234,12 @@
       const backups = await idbGetAll('backups');
       if (!backups.length) return showToast('Geen backup gevonden.');
       const last = backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      await idbClear('tripData');
+      await idbClear('userState');
       State.trips = last.trips || [];
       State.userStates = last.userStates || {};
       for (const t of State.trips) await saveTrip(t);
+      for (const usVal of Object.values(State.userStates)) await idbPut('userState', usVal);
       if (State.trips[0]) State.activeTripId = State.trips[0].id;
       showToast('Backup hersteld: ' + last.label);
       renderAll();
@@ -2123,10 +2258,13 @@
       if (txt) handleJsonImport(txt);
     });
 
-    document.getElementById('btnZoomFitDesktop').addEventListener('click', renderDayPlan);
-    document.getElementById('btnZoomFitMobile').addEventListener('click', renderDayPlan);
+    document.getElementById('btnZoomFitDesktop').addEventListener('click', renderMapForActiveDayOnly);
+    document.getElementById('btnZoomFitMobile').addEventListener('click', renderMapForActiveDayOnly);
 
-    window.addEventListener('online', renderHeader);
+    window.addEventListener('online', () => {
+      renderHeader();
+      if (State.activeTab === 'dagplan') renderDayPlan();
+    });
     window.addEventListener('offline', renderHeader);
 
     renderAll();
