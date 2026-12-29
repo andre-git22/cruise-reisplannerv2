@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v2.4.15</title>
+  <title>Cruise &amp; Stedentrip Planner v2.4.16</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -597,7 +597,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v2.4.15</span>
+      <span class="badge badge-version" id="versionBadge">v2.4.16</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -621,7 +621,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.4.15</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.4.16</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -671,7 +671,44 @@
   <section id="tab-excursies" class="tab-panel">
     <div class="card">
       <h2>Excursies &amp; Zelfstandige DIY-routes</h2>
-      <p class="muted" style="margin-top:0;">Filter op type, bekijk stap-voor-stap draaiboeken of koppel een excursie direct aan een dag in Plan A (zonder duplicaten).</p>
+      <p class="muted" style="margin-top:0;">Voeg handmatig een excursie toe (optioneel direct op een datum in te plannen), filter op type en koppel excursies aan een dag in Plan A.</p>
+      <details style="margin-bottom:12px;">
+        <summary class="btn btn-primary btn-sm" style="display:inline-flex;">+ Handmatig excursie toevoegen</summary>
+        <form id="manualExcursionForm" class="diy-box" style="margin-top:8px;">
+          <div class="form-grid">
+            <div>
+              <label for="mExcName">Naam excursie</label>
+              <input type="text" id="mExcName" required placeholder="bijv. Ronda dagtrip of Bodega-tour">
+            </div>
+            <div>
+              <label for="mExcType">Type</label>
+              <select id="mExcType">
+                <option value="Zelfstandig (Te voet / OV)">Zelfstandig (Te voet / OV)</option>
+                <option value="Rederij / Tour">Rederij / Tour</option>
+              </select>
+            </div>
+            <div>
+              <label for="mExcDate">Plannen op datum (optioneel)</label>
+              <input type="date" id="mExcDate">
+            </div>
+            <div>
+              <label for="mExcTime">Starttijd (bij planning op datum)</label>
+              <input type="time" id="mExcTime" value="10:00">
+            </div>
+            <div>
+              <label for="mExcDur">Duur</label>
+              <input type="text" id="mExcDur" placeholder="bijv. 3 uur">
+            </div>
+            <div>
+              <label for="mExcCost">Richtprijs</label>
+              <input type="text" id="mExcCost" placeholder="bijv. €18 p.p. of Gratis">
+            </div>
+          </div>
+          <label for="mExcNote">Notitie / locatie</label>
+          <input type="text" id="mExcNote" placeholder="Korte toelichting of vertrekpunt">
+          <button class="btn btn-accent btn-sm" type="submit">Excursie opslaan</button>
+        </form>
+      </details>
       <div class="filter-row" id="excursionFilters">
         <button class="filter-btn active" data-filter="all" type="button">Alle</button>
         <button class="filter-btn" data-filter="diy" type="button">Zelfstandig</button>
@@ -939,8 +976,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.4.15';
-  const CACHE_VERSION = 'cst-planner-v2.4.15';
+  const APP_VERSION = '2.4.16';
+  const CACHE_VERSION = 'cst-planner-v2.4.16';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1120,6 +1157,17 @@
         }
       ],
       excursions: [
+        {
+          id: 'exc-caminito-del-rey',
+          name: 'Caminito del Rey',
+          type: 'Zelfstandig (Trein / Te voet)',
+          status: 'Gepland',
+          totalDistanceKm: 7.7,
+          totalDuration: 'ca. 3–4 uur (incl. trein)',
+          estimatedCost: 'Ticket + trein ca. €5–€8 p.p.',
+          verdict: 'Zelfstandig',
+          note: 'Gepland op 6 januari 2027 (14:40) vanuit El Chorro.'
+        },
         {
           id: 'exc-pedregalejo',
           name: 'Kustwandeling Pedregalejo & El Palo',
@@ -1348,7 +1396,7 @@
     showToast._t = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
-  /* ---------------- Merge Helpers (v2.4.15) ---------------- */
+  /* ---------------- Merge Helpers (v2.4.16) ---------------- */
   function mergeArrayById(existingArr, incomingArr) {
     const map = new Map();
     (Array.isArray(existingArr) ? existingArr : []).forEach(item => {
@@ -1403,7 +1451,7 @@
     });
   }
 
-  /* ---------------- Import Adapter (v2.4.15) ---------------- */
+  /* ---------------- Import Adapter (v2.4.16) ---------------- */
   function normalizeImportedTrip(rawInput) {
     let source = rawInput;
     let incomingUserStates = {};
@@ -1983,12 +2031,21 @@
     });
   }
 
+  function normalizeExcursionLabel(str) {
+    return String(str || '')
+      .toLowerCase()
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   function isSameExcursionSlot(slot, ex) {
     if (!slot || !ex) return false;
     if (slot.excursionId && ex.id && slot.excursionId === ex.id) return true;
-    const normTitle = String(slot.title || '').trim().toLowerCase();
-    const normEx = String(ex.name || '').trim().toLowerCase();
-    return Boolean(normTitle && normEx && normTitle === normEx);
+    const normTitle = normalizeExcursionLabel(slot.title);
+    const normEx = normalizeExcursionLabel(ex.name);
+    if (!normTitle || !normEx) return false;
+    return normTitle === normEx || normTitle.startsWith(normEx + ' ');
   }
 
   function findExcursionPlannedDays(trip, ex) {
@@ -2351,7 +2408,7 @@
     });
   }
 
-  /* ---------------- Import Handling (v2.4.15 true merge) ---------------- */
+  /* ---------------- Import Handling (v2.4.16 true merge) ---------------- */
   async function handleJsonImport(text) {
     let parsed;
     try {
@@ -2444,6 +2501,68 @@
     });
 
     document.getElementById('btnOpenOverviewManage').addEventListener('click', () => switchTab('overzicht'));
+
+    document.getElementById('manualExcursionForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const trip = getActiveTrip();
+      if (!trip) return;
+      const name = document.getElementById('mExcName').value.trim();
+      if (!name) return;
+      const type = document.getElementById('mExcType').value;
+      const dateVal = document.getElementById('mExcDate').value.trim();
+      const timeVal = document.getElementById('mExcTime').value || '10:00';
+      const durVal = document.getElementById('mExcDur').value.trim();
+      const costVal = document.getElementById('mExcCost').value.trim();
+      const noteVal = document.getElementById('mExcNote').value.trim();
+
+      const matchedDay = dateVal
+        ? (trip.days || []).find(d => d.date === dateVal)
+        : null;
+
+      const newExc = {
+        id: deterministicId('exc', name, Date.now()),
+        name,
+        type,
+        status: matchedDay ? 'Gepland' : 'Optie',
+        totalDistanceKm: null,
+        totalDuration: durVal,
+        estimatedCost: costVal,
+        verdict: type.toLowerCase().includes('zelfstandig') ? 'Zelfstandig' : 'Tour',
+        note: noteVal || (matchedDay ? ('Gepland op ' + dateVal + ' (Dag ' + matchedDay.dayNumber + ').') : '')
+      };
+
+      trip.excursions = Array.isArray(trip.excursions) ? trip.excursions : [];
+      trip.excursions.unshift(newExc);
+
+      if (matchedDay) {
+        matchedDay.planA = Array.isArray(matchedDay.planA) ? matchedDay.planA : [];
+        const coords = lookupCoords(noteVal + ' ' + name, null);
+        matchedDay.planA.push({
+          id: deterministicId(matchedDay.id + '-exc', name, Date.now()),
+          excursionId: newExc.id,
+          time: timeVal,
+          title: name,
+          description: noteVal || type,
+          location: noteVal || name,
+          lat: coords ? coords[0] : null,
+          lng: coords ? coords[1] : null,
+          mode: 'walk',
+          cost: costVal
+        });
+      }
+
+      await saveTrip(trip);
+      e.target.reset();
+      document.getElementById('mExcTime').value = '10:00';
+      if (dateVal && !matchedDay) {
+        showToast('"' + name + '" toegevoegd aan lijst (datum ' + dateVal + ' valt buiten de reisdagen)');
+      } else if (matchedDay) {
+        showToast('"' + name + '" toegevoegd en gepland op ' + dateVal + ' (Dag ' + matchedDay.dayNumber + ')');
+      } else {
+        showToast('"' + name + '" toegevoegd aan excursielijst');
+      }
+      renderExcursions();
+    });
 
     document.querySelectorAll('#excursionFilters .filter-btn').forEach(b => {
       b.addEventListener('click', () => {
