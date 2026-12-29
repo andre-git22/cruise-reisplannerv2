@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v2.4.8</title>
+  <title>Cruise &amp; Stedentrip Planner v2.4.10</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -573,7 +573,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v2.4.8</span>
+      <span class="badge badge-version" id="versionBadge">v2.4.10</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -597,7 +597,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.4.8</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.4.10</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -910,8 +910,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.4.8';
-  const CACHE_VERSION = 'cst-planner-v2.4.8';
+  const APP_VERSION = '2.4.10';
+  const CACHE_VERSION = 'cst-planner-v2.4.10';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -981,10 +981,19 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+  function parseValidCoord(val) {
+    if (val === null || val === undefined || val === '') return null;
+    const n = Number(val);
+    return Number.isFinite(n) ? n : null;
+  }
+
   function lookupCoords(locationStr, fallback) {
     if (!locationStr) return fallback || null;
     const low = String(locationStr).toLowerCase();
-    for (const key of Object.keys(MALAGA_COORDS)) {
+    // Sort keys longest-first and ONLY match specific landmarks (never generic city name 'malaga'/'málaga')
+    const keys = Object.keys(MALAGA_COORDS).sort((a, b) => b.length - a.length);
+    for (const key of keys) {
+      if (key === 'malaga' || key === 'málaga') continue;
       if (low.includes(key)) return MALAGA_COORDS[key];
     }
     return fallback || null;
@@ -993,9 +1002,9 @@
   function buildAppleMapsUrl(lat, lng, mode, queryText) {
     const dirflg = mode === 'ov' ? 'r' : 'w';
     const base = 'https:' + '//maps.apple.com/';
-    const nLat = Number(lat);
-    const nLng = Number(lng);
-    if (Number.isFinite(nLat) && Number.isFinite(nLng) && (nLat !== 0 || nLng !== 0)) {
+    const nLat = parseValidCoord(lat);
+    const nLng = parseValidCoord(lng);
+    if (nLat !== null && nLng !== null && (nLat !== 0 || nLng !== 0)) {
       return base + '?daddr=' + encodeURIComponent(nLat + ',' + nLng) + '&dirflg=' + dirflg;
     }
     if (queryText) {
@@ -1310,7 +1319,7 @@
     showToast._t = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
-  /* ---------------- Merge Helpers (v2.4.8) ---------------- */
+  /* ---------------- Merge Helpers (v2.4.10) ---------------- */
   function mergeArrayById(existingArr, incomingArr) {
     const map = new Map();
     (Array.isArray(existingArr) ? existingArr : []).forEach(item => {
@@ -1363,7 +1372,7 @@
     });
   }
 
-  /* ---------------- Import Adapter (v2.4.8) ---------------- */
+  /* ---------------- Import Adapter (v2.4.10) ---------------- */
   function normalizeImportedTrip(rawInput) {
     let source = rawInput;
     let incomingUserStates = {};
@@ -1460,9 +1469,13 @@
         const rawPlanA = Array.isArray(d.planA) ? d.planA : (Array.isArray(d.stops) ? d.stops : (Array.isArray(d.slots) ? d.slots : []));
         const planA = rawPlanA.map((s, sIdx) => {
           const loc = s.location || s.address || '';
-          const coords = (Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng)))
-            ? [Number(s.lat), Number(s.lng)]
-            : lookupCoords(loc + ' ' + (s.name || s.title || ''), anchorCoords);
+          const pLat = parseValidCoord(s.lat ?? s.latitude ?? (s.coords && s.coords[0]));
+          const pLng = parseValidCoord(s.lng ?? s.lon ?? s.longitude ?? (s.coords && s.coords[1]));
+          const hasExplicitCoords = pLat !== null && pLng !== null && (pLat !== 0 || pLng !== 0);
+          // Only fall back to known landmark lookup (NOT blind anchorCoords) so Apple Maps falls back to ?q=<location>
+          const coords = hasExplicitCoords
+            ? [pLat, pLng]
+            : lookupCoords(loc + ' ' + (s.name || s.title || ''), null);
           return {
             id: s.id || deterministicId(dayId + '-a', s.title || s.name || 'stop', sIdx),
             time: s.time || '',
@@ -1485,9 +1498,9 @@
             time: s.time || '',
             title: s.title || s.name || 'Plan B',
             description: s.description || s.details || '',
-            location: s.location || '',
-            lat: Number.isFinite(Number(s.lat)) ? Number(s.lat) : null,
-            lng: Number.isFinite(Number(s.lng)) ? Number(s.lng) : null,
+            location: s.location || s.address || s.title || s.name || '',
+            lat: parseValidCoord(s.lat ?? s.latitude ?? (s.coords && s.coords[0])),
+            lng: parseValidCoord(s.lng ?? s.lon ?? s.longitude ?? (s.coords && s.coords[1])),
             mode: 'walk',
             cost: s.cost || ''
           }));
@@ -1866,7 +1879,7 @@
         } else {
           const coords = ex.diyGuide && ex.diyGuide.startPoint
             ? [ex.diyGuide.startPoint.lat, ex.diyGuide.startPoint.lng]
-            : lookupCoords(ex.name, trip.meta.anchorCoords || null);
+            : lookupCoords(ex.name, null);
           day.planA.push({
             id: slotId,
             time: '10:00',
@@ -2020,7 +2033,7 @@
     });
   }
 
-  /* ---------------- Import Handling (v2.4.8 true merge) ---------------- */
+  /* ---------------- Import Handling (v2.4.10 true merge) ---------------- */
   async function handleJsonImport(text) {
     let parsed;
     try {
@@ -2169,7 +2182,7 @@
       }
       State.intakeExcursions.forEach(ex => {
         if (ex.dayNumber && days[ex.dayNumber - 1]) {
-          const excCoords = lookupCoords(ex.name, anchorCoords);
+          const excCoords = lookupCoords(ex.name, null);
           days[ex.dayNumber - 1].planA.push({
             id: deterministicId('slot', ex.name, ex.dayNumber),
             time: ex.time || '10:00',
