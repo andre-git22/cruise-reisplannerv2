@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v2.4.14</title>
+  <title>Cruise &amp; Stedentrip Planner v2.4.15</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -399,6 +399,30 @@
       flex-wrap: wrap;
     }
 
+    .map-stop-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 8px;
+      border-bottom: 1px solid #eef2f5;
+      font-size: 0.84rem;
+    }
+    .map-stop-row:last-child { border-bottom: none; }
+    .map-stop-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
     /* Excursions */
     .filter-row {
       display: flex;
@@ -573,7 +597,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v2.4.14</span>
+      <span class="badge badge-version" id="versionBadge">v2.4.15</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -597,7 +621,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.4.14</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.4.15</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -621,6 +645,7 @@
           </div>
           <div id="desktopMap" class="map-container"></div>
           <p class="muted" id="mapCaption" style="margin:8px 0 0 0;"></p>
+          <div id="mapStopsList" style="margin-top:10px;"></div>
         </div>
       </div>
     </div>
@@ -638,6 +663,7 @@
       </div>
       <div id="mobileMap" class="map-container" style="height:62vh;"></div>
       <p class="muted" id="mapCaptionMobile" style="margin:8px 0 0 0;"></p>
+      <div id="mapStopsListMobile" style="margin-top:10px;"></div>
     </div>
   </section>
 
@@ -913,8 +939,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.4.14';
-  const CACHE_VERSION = 'cst-planner-v2.4.14';
+  const APP_VERSION = '2.4.15';
+  const CACHE_VERSION = 'cst-planner-v2.4.15';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1322,7 +1348,7 @@
     showToast._t = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
-  /* ---------------- Merge Helpers (v2.4.14) ---------------- */
+  /* ---------------- Merge Helpers (v2.4.15) ---------------- */
   function mergeArrayById(existingArr, incomingArr) {
     const map = new Map();
     (Array.isArray(existingArr) ? existingArr : []).forEach(item => {
@@ -1377,7 +1403,7 @@
     });
   }
 
-  /* ---------------- Import Adapter (v2.4.14) ---------------- */
+  /* ---------------- Import Adapter (v2.4.15) ---------------- */
   function normalizeImportedTrip(rawInput) {
     let source = rawInput;
     let incomingUserStates = {};
@@ -1607,37 +1633,64 @@
   }
 
   /* ---------------- Map Rendering (Offline SVG Fallback) ---------------- */
-  function renderSvgMap(container, points, captionEl) {
+  function renderSvgMap(container, points, captionEl, listEl) {
     if (!container) return;
     const valid = points.filter(p => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)));
     if (!valid.length) {
       container.innerHTML = '<div style="padding:20px;text-align:center;color:#5b6b79;">Geen coördinaten voor deze dag.</div>';
       if (captionEl) captionEl.textContent = '';
+      if (listEl) listEl.innerHTML = '';
       return;
     }
+
+    const rect = container.getBoundingClientRect ? container.getBoundingClientRect() : null;
+    const w = Math.max(320, Math.round((rect && rect.width) ? rect.width : 420));
+    const h = Math.max(220, Math.round((rect && rect.height) ? rect.height : 320));
+
     const lats = valid.map(p => Number(p.lat));
     const lngs = valid.map(p => Number(p.lng));
     const minLat = Math.min(...lats), maxLat = Math.max(...lats);
     const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-    const padLat = (maxLat - minLat) * 0.18 || 0.01;
-    const padLng = (maxLng - minLng) * 0.18 || 0.01;
-    const w = 400, h = 280;
+    const padLat = Math.max((maxLat - minLat) * 0.24, 0.008);
+    const padLng = Math.max((maxLng - minLng) * 0.24, 0.008);
+    const padX = 44, padY = 38;
+
     const project = (lat, lng) => {
-      const x = 32 + ((lng - (minLng - padLng)) / ((maxLng + padLng) - (minLng - padLng))) * (w - 64);
-      const y = h - 32 - ((lat - (minLat - padLat)) / ((maxLat + padLat) - (minLat - padLat))) * (h - 64);
+      const spanLng = Math.max((maxLng + padLng) - (minLng - padLng), 0.0001);
+      const spanLat = Math.max((maxLat + padLat) - (minLat - padLat), 0.0001);
+      const x = padX + ((lng - (minLng - padLng)) / spanLng) * Math.max(60, w - padX * 2);
+      const y = (h - padY) - ((lat - (minLat - padLat)) / spanLat) * Math.max(60, h - padY * 2);
       return [x, y];
     };
+
     const coords = valid.map(p => project(Number(p.lat), Number(p.lng)));
     const poly = coords.map(c => c[0].toFixed(1) + ',' + c[1].toFixed(1)).join(' ');
+
+    // Subtle offline map grid lines
+    let gridSvg = '';
+    for (let gx = 40; gx < w; gx += 56) {
+      gridSvg += '<line x1="' + gx + '" y1="0" x2="' + gx + '" y2="' + h + '" stroke="#dce6ec" stroke-width="1"/>';
+    }
+    for (let gy = 40; gy < h; gy += 56) {
+      gridSvg += '<line x1="0" y1="' + gy + '" x2="' + w + '" y2="' + gy + '" stroke="#dce6ec" stroke-width="1"/>';
+    }
+
     const markers = valid.map((p, i) => {
       const [x, y] = coords[i];
-      return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="10" fill="#0e7c86" stroke="#fff" stroke-width="2" />' +
-             '<text x="' + x.toFixed(1) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">' + (i + 1) + '</text>';
+      const shortLabel = escapeHtml(String(p.title || p.location || ('Stop ' + (i + 1))).slice(0, 22));
+      const labelY = y > h - 54 ? y - 16 : y + 22;
+      return '<g>' +
+        '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="12" fill="#0e7c86" stroke="#ffffff" stroke-width="2.5"/>' +
+        '<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">' + (i + 1) + '</text>' +
+        '<rect x="' + (x - 52).toFixed(1) + '" y="' + (labelY - 10).toFixed(1) + '" width="104" height="16" rx="4" fill="rgba(255,255,255,0.9)" stroke="#d2dde4" stroke-width="0.8"/>' +
+        '<text x="' + x.toFixed(1) + '" y="' + (labelY + 1).toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1c2833">' + shortLabel + '</text>' +
+        '</g>';
     }).join('');
 
-    container.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="100%" role="img" aria-label="Offline routekaart">' +
-      '<rect width="' + w + '" height="' + h + '" fill="#eaf1f5"/>' +
-      '<polyline points="' + poly + '" fill="none" stroke="#0f3d5e" stroke-width="3" stroke-dasharray="6,4"/>' +
+    container.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Offline routekaart">' +
+      '<rect x="-200" y="-200" width="' + (w + 400) + '" height="' + (h + 400) + '" fill="#eef4f7"/>' +
+      gridSvg +
+      (coords.length > 1 ? '<polyline points="' + poly + '" fill="none" stroke="#0f3d5e" stroke-width="2.5" stroke-dasharray="6,5"/>' : '') +
       markers +
       '</svg>';
 
@@ -1645,7 +1698,27 @@
     for (let i = 1; i < valid.length; i++) {
       totalKm += haversineKm(valid[i - 1].lat, valid[i - 1].lng, valid[i].lat, valid[i].lng);
     }
-    if (captionEl) captionEl.textContent = valid.length + ' stops · hemelsbreed ~' + totalKm.toFixed(1) + ' km';
+    const routeHint = totalKm > 15 ? ' (OV/trein/auto aanbevolen i.p.v. rechte lijn)' : '';
+    if (captionEl) {
+      captionEl.textContent = valid.length + ' stops · hemelsbreed ~' + totalKm.toFixed(1) + ' km' + routeHint;
+    }
+
+    if (listEl) {
+      listEl.innerHTML = '<div class="diy-box" style="margin-top:0;padding:6px 10px;">' +
+        valid.map((p, i) => {
+          const mapsUrl = buildAppleMapsUrl(p.lat, p.lng, p.mode, p.location || p.title);
+          return '<div class="map-stop-row">' +
+            '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
+            '<span class="map-stop-badge">' + (i + 1) + '</span>' +
+            '<div style="min-width:0;">' +
+            '<div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(p.title || ('Stop ' + (i + 1))) + '</div>' +
+            '<div class="muted" style="font-size:0.78rem;">' + escapeHtml(p.time ? p.time + ' · ' : '') + escapeHtml(p.location || '') + '</div>' +
+            '</div></div>' +
+            (mapsUrl ? '<a class="btn btn-sm" href="' + escapeHtml(mapsUrl) + '" target="_blank" rel="noopener">Kaart</a>' : '') +
+            '</div>';
+        }).join('') +
+        '</div>';
+    }
   }
 
   function renderMapForActiveDayOnly() {
@@ -1657,8 +1730,18 @@
     const plan = us.planChoice[day.id] || 'A';
     const slots = plan === 'B' ? (Array.isArray(day.planB) ? day.planB : []) : (Array.isArray(day.planA) ? day.planA : []);
     const pts = slots.length ? slots : (Array.isArray(day.planA) ? day.planA : []);
-    renderSvgMap(document.getElementById('desktopMap'), pts, document.getElementById('mapCaption'));
-    renderSvgMap(document.getElementById('mobileMap'), pts, document.getElementById('mapCaptionMobile'));
+    renderSvgMap(
+      document.getElementById('desktopMap'),
+      pts,
+      document.getElementById('mapCaption'),
+      document.getElementById('mapStopsList')
+    );
+    renderSvgMap(
+      document.getElementById('mobileMap'),
+      pts,
+      document.getElementById('mapCaptionMobile'),
+      document.getElementById('mapStopsListMobile')
+    );
   }
 
   /* ---------------- UI Rendering ---------------- */
@@ -1900,17 +1983,63 @@
     });
   }
 
-  function isExcursionLinkedToAnyDay(trip, ex) {
-    if (!trip || !Array.isArray(trip.days) || !ex) return false;
-    return trip.days.some(d => {
-      const expectedSlotId = deterministicId(d.id + '-exc', ex.name);
-      const checkArr = (arr) => Array.isArray(arr) && arr.some(s =>
-        s.id === expectedSlotId ||
-        (s.excursionId && s.excursionId === ex.id) ||
-        String(s.title || '').trim().toLowerCase() === String(ex.name || '').trim().toLowerCase()
-      );
-      return checkArr(d.planA) || checkArr(d.planB);
+  function isSameExcursionSlot(slot, ex) {
+    if (!slot || !ex) return false;
+    if (slot.excursionId && ex.id && slot.excursionId === ex.id) return true;
+    const normTitle = String(slot.title || '').trim().toLowerCase();
+    const normEx = String(ex.name || '').trim().toLowerCase();
+    return Boolean(normTitle && normEx && normTitle === normEx);
+  }
+
+  function findExcursionPlannedDays(trip, ex) {
+    if (!trip || !Array.isArray(trip.days) || !ex) return [];
+    const matched = [];
+    trip.days.forEach(d => {
+      const inA = Array.isArray(d.planA) && d.planA.some(s => isSameExcursionSlot(s, ex));
+      const inB = Array.isArray(d.planB) && d.planB.some(s => isSameExcursionSlot(s, ex));
+      if (inA || inB) matched.push(d);
     });
+    return matched;
+  }
+
+  function dedupePlannedExcursionsInTrip(trip) {
+    if (!trip || !Array.isArray(trip.days)) return 0;
+    const seenKeys = new Set();
+    let removedCount = 0;
+
+    trip.days.forEach(d => {
+      ['planA', 'planB'].forEach(pKey => {
+        if (!Array.isArray(d[pKey])) return;
+        const kept = [];
+        d[pKey].forEach(slot => {
+          const isExc = Boolean(
+            slot.excursionId ||
+            String(slot.id || '').includes('-exc-') ||
+            (Array.isArray(trip.excursions) && trip.excursions.some(ex => isSameExcursionSlot(slot, ex)))
+          );
+          if (!isExc) {
+            kept.push(slot);
+            return;
+          }
+          const key = slot.excursionId
+            ? ('exc:' + slot.excursionId)
+            : ('title:' + String(slot.title || '').trim().toLowerCase());
+          if (seenKeys.has(key)) {
+            removedCount++;
+          } else {
+            seenKeys.add(key);
+            kept.push(slot);
+          }
+        });
+        d[pKey] = kept;
+      });
+    });
+
+    return removedCount;
+  }
+
+  function isExcursionLinkedToAnyDay(trip, ex) {
+    return findExcursionPlannedDays(trip, ex).length > 0;
   }
 
   function renderExcursions() {
@@ -1977,9 +2106,11 @@
         if (!day || !ex) return;
         day.planA = Array.isArray(day.planA) ? day.planA : [];
         const slotId = deterministicId(day.id + '-exc', ex.name);
-        const alreadyExists = day.planA.some(item => item.id === slotId);
+        const alreadyPlannedDays = findExcursionPlannedDays(trip, ex);
+        const alreadyExists = alreadyPlannedDays.length > 0 || day.planA.some(item => item.id === slotId || isSameExcursionSlot(item, ex));
         if (alreadyExists) {
-          showToast('"' + ex.name + '" staat al op Dag ' + day.dayNumber);
+          const dayLabels = alreadyPlannedDays.map(d => 'Dag ' + d.dayNumber).join(', ') || ('Dag ' + day.dayNumber);
+          showToast('"' + ex.name + '" is al gepland op ' + dayLabels);
         } else {
           const coords = ex.diyGuide && ex.diyGuide.startPoint
             ? [ex.diyGuide.startPoint.lat, ex.diyGuide.startPoint.lng]
@@ -2010,11 +2141,7 @@
     if (linkedList.length) {
       const linkedHtml = '<details style="margin-top:14px;"><summary class="btn btn-sm" style="display:inline-flex;">Reeds gekoppelde excursies (' + linkedList.length + ')</summary><div class="diy-box">' +
         linkedList.map(ex => {
-          const matchedDays = trip.days.filter(d => {
-            const expId = deterministicId(d.id + '-exc', ex.name);
-            const hasIn = (arr) => Array.isArray(arr) && arr.some(s => s.id === expId || s.excursionId === ex.id || String(s.title || '').trim().toLowerCase() === String(ex.name || '').trim().toLowerCase());
-            return hasIn(d.planA) || hasIn(d.planB);
-          }).map(d => 'Dag ' + d.dayNumber).join(', ');
+          const matchedDays = findExcursionPlannedDays(trip, ex).map(d => 'Dag ' + d.dayNumber).join(', ');
           return '<div class="diy-step"><strong>' + escapeHtml(ex.name) + '</strong> <span class="muted">→ gekoppeld aan ' + escapeHtml(matchedDays || 'dagplan') + '</span></div>';
         }).join('') +
         '</div></details>';
@@ -2224,7 +2351,7 @@
     });
   }
 
-  /* ---------------- Import Handling (v2.4.14 true merge) ---------------- */
+  /* ---------------- Import Handling (v2.4.15 true merge) ---------------- */
   async function handleJsonImport(text) {
     let parsed;
     try {
@@ -2238,7 +2365,9 @@
     const report = normalizeImportedTrip(parsed);
     let added = 0;
 
+    let dedupedTotal = 0;
     for (const t of report.trips) {
+      dedupedTotal += dedupePlannedExcursionsInTrip(t);
       const idx = State.trips.findIndex(x => x.id === t.id);
       if (idx >= 0) {
         if (mode === 'replace') State.trips[idx] = t;
@@ -2271,7 +2400,7 @@
       'Paklijst-items: ' + report.packingItems +
       (report.warnings.length ? '<br><span style="color:#b03a2e;">Waarschuwingen: ' + escapeHtml(report.warnings.join(' | ')) + '</span>' : '');
 
-    showToast('Import voltooid: ' + report.totalExcursions + ' excursies geladen');
+    showToast('Import voltooid: ' + report.totalExcursions + ' excursies geladen' + (dedupedTotal ? ' (' + dedupedTotal + ' dubbele geplande verwijderd)' : ''));
     renderAll();
   }
 
@@ -2282,6 +2411,10 @@
     if (!trips.length) {
       trips = DEFAULT_TRIPS;
       for (const t of trips) await saveTrip(t);
+    }
+    for (const t of trips) {
+      const removed = dedupePlannedExcursionsInTrip(t);
+      if (removed > 0) await saveTrip(t);
     }
     State.trips = trips;
     const states = await idbGetAll('userState');
