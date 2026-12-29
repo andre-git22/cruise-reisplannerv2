@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v2.4.10</title>
+  <title>Cruise &amp; Stedentrip Planner v2.4.11</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -573,7 +573,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v2.4.10</span>
+      <span class="badge badge-version" id="versionBadge">v2.4.11</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -597,7 +597,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.4.10</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.4.11</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -910,8 +910,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.4.10';
-  const CACHE_VERSION = 'cst-planner-v2.4.10';
+  const APP_VERSION = '2.4.11';
+  const CACHE_VERSION = 'cst-planner-v2.4.11';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1319,7 +1319,7 @@
     showToast._t = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
-  /* ---------------- Merge Helpers (v2.4.10) ---------------- */
+  /* ---------------- Merge Helpers (v2.4.11) ---------------- */
   function mergeArrayById(existingArr, incomingArr) {
     const map = new Map();
     (Array.isArray(existingArr) ? existingArr : []).forEach(item => {
@@ -1333,14 +1333,16 @@
 
   function mergeTripData(existingTrip, incomingTrip) {
     const mergedMeta = Object.assign({}, existingTrip.meta || {}, incomingTrip.meta || {});
+    const dayKey = (d) => d.date ? ('date:' + d.date) : ('num:' + Number(d.dayNumber));
     const dayMap = new Map();
-    (Array.isArray(existingTrip.days) ? existingTrip.days : []).forEach(d => dayMap.set(d.id, d));
+    (Array.isArray(existingTrip.days) ? existingTrip.days : []).forEach(d => dayMap.set(dayKey(d), d));
     (Array.isArray(incomingTrip.days) ? incomingTrip.days : []).forEach(incDay => {
-      if (!dayMap.has(incDay.id)) {
-        dayMap.set(incDay.id, incDay);
+      const k = dayKey(incDay);
+      if (!dayMap.has(k)) {
+        dayMap.set(k, incDay);
       } else {
-        const cur = dayMap.get(incDay.id);
-        dayMap.set(incDay.id, Object.assign({}, cur, incDay, {
+        const cur = dayMap.get(k);
+        dayMap.set(k, Object.assign({}, cur, incDay, {
           planA: mergeArrayById(cur.planA, incDay.planA),
           planB: mergeArrayById(cur.planB, incDay.planB)
         }));
@@ -1372,7 +1374,7 @@
     });
   }
 
-  /* ---------------- Import Adapter (v2.4.10) ---------------- */
+  /* ---------------- Import Adapter (v2.4.11) ---------------- */
   function normalizeImportedTrip(rawInput) {
     let source = rawInput;
     let incomingUserStates = {};
@@ -1565,6 +1567,14 @@
       ? trip.meta.weather.slice(0, 48) + ' [Klimaatindicatie]'
       : 'Weer: geen klimaatdata [Offline]';
 
+    const todayStr = new Date().toISOString().slice(0, 10);
+    if (day && day.date && day.date !== todayStr) {
+      const histLabel = trip.meta.weather
+        ? trip.meta.weather.slice(0, 48) + ' [Klimaatindicatie]'
+        : 'Toekomstige dag [Geen live weer]';
+      State.weatherCache[cacheKey] = { label: histLabel, live: false };
+      return histLabel;
+    }
     if (!navigator.onLine) {
       State.weatherCache[cacheKey] = { label: fallbackText, live: false };
       return fallbackText;
@@ -2033,7 +2043,7 @@
     });
   }
 
-  /* ---------------- Import Handling (v2.4.10 true merge) ---------------- */
+  /* ---------------- Import Handling (v2.4.11 true merge) ---------------- */
   async function handleJsonImport(text) {
     let parsed;
     try {
