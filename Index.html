@@ -1,0 +1,2293 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Cruise &amp; Stedentrip Planner v2.4.9</title>
+  <meta name="theme-color" content="#0f3d5e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <style>
+    :root {
+      --primary: #0f3d5e;
+      --primary-light: #1a5885;
+      --accent: #0e7c86;
+      --accent-soft: #e6f4f5;
+      --bg: #f4f7f9;
+      --card: #ffffff;
+      --text: #1c2833;
+      --muted: #5b6b79;
+      --border: #dce4eb;
+      --warn-bg: #fff8e6;
+      --warn-border: #f0c36d;
+      --warn-text: #7a5200;
+      --ok-bg: #eafaf1;
+      --ok-text: #145a32;
+      --danger: #b03a2e;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(15, 61, 94, 0.06);
+      --nav-h: 64px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Header */
+    .app-header {
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    .header-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand h1 {
+      font-size: 1.1rem;
+      margin: 0;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge-version { background: rgba(255,255,255,0.18); color: #fff; }
+    .badge-online { background: #1e8449; color: #fff; }
+    .badge-offline { background: #b7791f; color: #fff; }
+    .badge-accent { background: var(--accent-soft); color: var(--accent); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .trip-select {
+      background: #fff;
+      color: var(--text);
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      min-height: 40px;
+      max-width: 280px;
+      cursor: pointer;
+    }
+
+    /* Desktop Top Nav */
+    .top-nav {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 64px;
+      z-index: 90;
+    }
+    .top-nav-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      display: flex;
+      gap: 4px;
+      padding: 0 16px;
+      overflow-x: auto;
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      border-bottom: 3px solid transparent;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .nav-btn:hover { color: var(--primary); }
+    .nav-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--accent);
+    }
+
+    /* Mobile Bottom Nav */
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      z-index: 100;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+    }
+    .bottom-nav-inner {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      height: var(--nav-h);
+    }
+    .bnav-btn {
+      background: none;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      min-height: 44px;
+      padding: 4px;
+    }
+    .bnav-btn span.ico { font-size: 1.2rem; line-height: 1; }
+    .bnav-btn.active { color: var(--accent); }
+
+    /* Main Layout */
+    .main-container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Cards & Buttons */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    .card h2 {
+      margin: 0 0 8px 0;
+      font-size: 1.15rem;
+      color: var(--primary);
+    }
+    .card h3 {
+      margin: 0 0 6px 0;
+      font-size: 1rem;
+      color: var(--primary);
+    }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 40px;
+      text-decoration: none;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: #f0f4f7; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-light); }
+    .btn-accent {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-accent:hover { opacity: 0.92; }
+    .btn-danger {
+      color: var(--danger);
+      border-color: #e6b0aa;
+      background: #fdf2f1;
+    }
+    .btn-danger:hover { background: #f9e1de; }
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      min-height: 34px;
+    }
+
+    /* Onboarding Banner */
+    .onboarding {
+      background: linear-gradient(135deg, #e6f4f5, #eef5fa);
+      border: 1px solid #b8dce0;
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .onboarding p { margin: 4px 0 0 0; font-size: 0.88rem; }
+
+    /* Split View (Desktop) */
+    .split-view {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .map-sticky {
+      position: sticky;
+      top: 124px;
+    }
+
+    /* Day Pills */
+    .day-pills {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px 2px 10px 2px;
+      margin-bottom: 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .day-pill {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+      min-height: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.2;
+    }
+    .day-pill small { font-size: 0.7rem; font-weight: 500; color: var(--muted); }
+    .day-pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .day-pill.active small { color: rgba(255,255,255,0.82); }
+
+    /* Context Strip */
+    .context-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    /* Plan Toggle */
+    .plan-toggle {
+      display: inline-flex;
+      background: #e9eff4;
+      border-radius: 10px;
+      padding: 4px;
+      margin: 10px 0 14px 0;
+    }
+    .plan-toggle button {
+      border: none;
+      background: transparent;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.86rem;
+      color: var(--muted);
+      cursor: pointer;
+      min-height: 36px;
+    }
+    .plan-toggle button.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    /* Timeline Slots */
+    .slot-item {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fff;
+    }
+    .slot-item.checked {
+      background: #f6fbf8;
+      border-left-color: #2e7d32;
+      opacity: 0.88;
+    }
+    .slot-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .slot-time {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+    .slot-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      margin: 2px 0;
+    }
+    .slot-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      align-items: center;
+    }
+
+    /* Map box */
+    .map-container {
+      width: 100%;
+      height: 400px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #eef4f7;
+      overflow: hidden;
+      position: relative;
+    }
+    .map-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Excursions */
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .filter-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 36px;
+    }
+    .filter-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .diy-box {
+      background: #f8fbfc;
+      border: 1px solid #d5e5e8;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .diy-step {
+      padding: 8px 0;
+      border-bottom: 1px solid #e4ecef;
+    }
+    .diy-step:last-child { border-bottom: none; }
+
+    /* Forms */
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: var(--primary);
+    }
+    input[type="text"], input[type="number"], input[type="date"], input[type="time"],
+    select, textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    textarea { min-height: 76px; resize: vertical; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+
+    /* Progress bar */
+    .progress-wrap {
+      background: #e3ebf0;
+      border-radius: 999px;
+      height: 10px;
+      overflow: hidden;
+      margin: 8px 0 12px 0;
+    }
+    .progress-bar {
+      background: var(--accent);
+      height: 100%;
+      transition: width 0.25s;
+    }
+    .pack-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid #eef2f5;
+      min-height: 44px;
+    }
+    .pack-item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+    }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: #f0f4f7;
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 25, 40, 0.55);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.25);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--primary);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      z-index: 300;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+      display: none;
+      max-width: 92vw;
+      text-align: center;
+    }
+    .toast.show { display: block; }
+
+    /* Responsive */
+    @media (max-width: 979px) {
+      .top-nav { display: none; }
+      .bottom-nav { display: block; }
+      .main-container { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 20px); }
+      .split-view { grid-template-columns: 1fr; }
+      .map-sticky { position: static; display: none; }
+      .trip-select { max-width: 100%; width: 100%; }
+      .btn, .day-pill, .filter-btn { min-height: 44px; }
+    }
+    @media print {
+      .app-header, .top-nav, .bottom-nav, .btn, .plan-toggle, .day-pills, .onboarding, .map-sticky { display: none !important; }
+      .split-view { display: block; }
+      .card { box-shadow: none; break-inside: avoid; border-color: #ccc; }
+      body { background: #fff; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand">
+      <h1>Cruise &amp; Stedentrip Planner</h1>
+      <span class="badge badge-version" id="versionBadge">v2.4.9</span>
+      <span class="badge badge-online" id="onlineBadge">Online</span>
+    </div>
+    <div class="header-controls">
+      <span class="badge badge-accent" id="countdownBadge" style="display:none;"></span>
+      <select id="tripSelector" class="trip-select" aria-label="Selecteer reis"></select>
+      <button class="btn btn-accent btn-sm" id="btnNewTripHeader" type="button">+ Nieuwe reis</button>
+    </div>
+  </div>
+</header>
+
+<nav class="top-nav" aria-label="Hoofdnavigatie">
+  <div class="top-nav-inner">
+    <button class="nav-btn active" data-tab="dagplan" type="button">Dagplan &amp; Kaart</button>
+    <button class="nav-btn" data-tab="excursies" type="button">Excursies &amp; DIY</button>
+    <button class="nav-btn" data-tab="overzicht" type="button">Volledige Reis</button>
+    <button class="nav-btn" data-tab="paklijst" type="button">Paklijst</button>
+    <button class="nav-btn" data-tab="beheer" type="button">Beheer &amp; Sync</button>
+  </div>
+</nav>
+
+<main class="main-container">
+  <div id="onboardingBanner" class="onboarding" style="display:none;">
+    <div>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.4.9</strong>
+      <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
+    </div>
+    <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
+  </div>
+
+  <!-- TAB: DAGPLAN -->
+  <section id="tab-dagplan" class="tab-panel active">
+    <div class="split-view">
+      <div>
+        <div id="dayPills" class="day-pills"></div>
+        <div id="dayContent"></div>
+      </div>
+      <div class="map-sticky">
+        <div class="card">
+          <div class="map-toolbar">
+            <h3 style="margin:0;">Kaartweergave</h3>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="badge badge-accent" id="mapStatusPill">Offline SVG-fallback</span>
+              <button class="btn btn-sm" id="btnZoomFitDesktop" type="button">Zoom passend</button>
+            </div>
+          </div>
+          <div id="desktopMap" class="map-container"></div>
+          <p class="muted" id="mapCaption" style="margin:8px 0 0 0;"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB: KAART (Mobiel) -->
+  <section id="tab-kaart" class="tab-panel">
+    <div class="card">
+      <div class="map-toolbar">
+        <h2 style="margin:0;">Kaart</h2>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <span class="badge badge-accent" id="mapStatusPillMobile">Offline SVG-fallback</span>
+          <button class="btn btn-sm" id="btnZoomFitMobile" type="button">Zoom passend</button>
+        </div>
+      </div>
+      <div id="mobileMap" class="map-container" style="height:62vh;"></div>
+      <p class="muted" id="mapCaptionMobile" style="margin:8px 0 0 0;"></p>
+    </div>
+  </section>
+
+  <!-- TAB: EXCURSIES -->
+  <section id="tab-excursies" class="tab-panel">
+    <div class="card">
+      <h2>Excursies &amp; Zelfstandige DIY-routes</h2>
+      <p class="muted" style="margin-top:0;">Filter op type, bekijk stap-voor-stap draaiboeken of koppel een excursie direct aan een dag in Plan A (zonder duplicaten).</p>
+      <div class="filter-row" id="excursionFilters">
+        <button class="filter-btn active" data-filter="all" type="button">Alle</button>
+        <button class="filter-btn" data-filter="diy" type="button">Zelfstandig</button>
+        <button class="filter-btn" data-filter="planned" type="button">Gepland</button>
+        <button class="filter-btn" data-filter="cruise" type="button">Rederij / Tour</button>
+      </div>
+      <div id="excursionsList"></div>
+    </div>
+  </section>
+
+  <!-- TAB: VOLLEDIGE REIS -->
+  <section id="tab-overzicht" class="tab-panel">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h2 style="margin:0;">Volledige Reis &amp; Totaalroute</h2>
+        <button class="btn btn-sm" onclick="window.print()" type="button">Printen / PDF</button>
+      </div>
+      <p class="muted" id="overviewMeta"></p>
+      <div id="overviewTableWrap" style="overflow-x:auto;"></div>
+    </div>
+  </section>
+
+  <!-- TAB: PAKLIJST -->
+  <section id="tab-paklijst" class="tab-panel">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h2 style="margin:0;">Paklijst</h2>
+        <span class="badge badge-accent" id="packingCounter">0 / 0</span>
+      </div>
+      <div class="progress-wrap"><div id="packingProgressBar" class="progress-bar" style="width:0%;"></div></div>
+      <form id="addPackingForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+        <input type="text" id="newPackText" placeholder="Eigen item toevoegen..." style="flex:1;min-width:180px;margin:0;" required>
+        <select id="newPackCat" style="width:auto;min-width:150px;margin:0;">
+          <option value="Documenten & Geld">Documenten &amp; Geld</option>
+          <option value="Kleding & Schoenen">Kleding &amp; Schoenen</option>
+          <option value="Elektronica">Elektronica</option>
+          <option value="Gezondheid & Overig">Gezondheid &amp; Overig</option>
+          <option value="Cruise / Stedentrip Extra">Cruise / Stedentrip Extra</option>
+        </select>
+        <button class="btn btn-primary" type="submit">Toevoegen</button>
+      </form>
+      <div id="packingListWrap"></div>
+    </div>
+  </section>
+
+  <!-- TAB: BEHEER & SYNC -->
+  <section id="tab-beheer" class="tab-panel">
+    <div class="card">
+      <h2>Beheer &amp; Sync</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+        <button class="btn btn-accent" id="btnNewTripManage" type="button">+ Nieuwe reis (Intake-wizard)</button>
+        <button class="btn" id="btnOpenOverviewManage" type="button">Volledige Reis &amp; Totaalroute</button>
+        <button class="btn" id="btnDuplicateTrip" type="button">Reis kopiëren</button>
+        <button class="btn btn-primary" id="btnExportBackup" type="button">Backup maken (Exporteer JSON)</button>
+        <button class="btn" id="btnRestoreBackup" type="button">Laatste backup herstellen</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Synchroniseren / JSON importeren</h3>
+      <p class="muted" style="margin-top:0;">Importeert zowel canonieke <code>schemaVersion: "2.0"</code>-bestanden als bestaande/legacy reis-JSON's (inclusief <code>excursionsComparison</code>, <code>day.stops</code> en <code>checklist</code>). Bij <strong>Merge</strong> worden dagen, excursies, paklijst en <code>userState</code> op <code>updatedAt</code> samengevoegd. Er wordt altijd eerst een automatische backup gemaakt.</p>
+      <div class="form-grid">
+        <div>
+          <label for="importMode">Importmodus</label>
+          <select id="importMode">
+            <option value="merge">Samenvoegen (Merge op updatedAt)</option>
+            <option value="replace">Vervangen / Toevoegen per reis-ID</option>
+          </select>
+        </div>
+        <div>
+          <label for="importFileInput">Kies JSON-bestand</label>
+          <input type="file" id="importFileInput" accept=".json,application/json">
+        </div>
+      </div>
+      <div id="importReportBox" class="diy-box" style="display:none;"></div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary style="cursor:pointer;font-weight:700;color:var(--primary);">Geavanceerd (JSON plakken)</summary>
+        <div style="margin-top:12px;">
+          <label for="jsonPasteArea">Plak JSON-inhoud</label>
+          <textarea id="jsonPasteArea" placeholder='{"type": "city", "meta": { ... }}'></textarea>
+          <button class="btn btn-primary" id="btnImportPastedJson" type="button">Importeer geplakte JSON</button>
+        </div>
+      </details>
+    </div>
+  </section>
+</main>
+
+<!-- Mobile Bottom Nav -->
+<nav class="bottom-nav" aria-label="Mobiele navigatie">
+  <div class="bottom-nav-inner">
+    <button class="bnav-btn active" data-tab="dagplan" type="button"><span class="ico">📅</span>Dagplan</button>
+    <button class="bnav-btn" data-tab="kaart" type="button"><span class="ico">🗺️</span>Kaart</button>
+    <button class="bnav-btn" data-tab="excursies" type="button"><span class="ico">🧭</span>Excursies</button>
+    <button class="bnav-btn" data-tab="paklijst" type="button"><span class="ico">🧳</span>Paklijst</button>
+    <button class="bnav-btn" data-tab="beheer" type="button"><span class="ico">⚙️</span>Beheer</button>
+  </div>
+</nav>
+
+<!-- Intake Wizard Modal -->
+<div id="intakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard</h2>
+      <button class="btn btn-sm" id="btnCloseIntake" type="button">Sluiten</button>
+    </div>
+    <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 3</p>
+
+    <div id="intakeStep1">
+      <div class="form-grid">
+        <div>
+          <label for="inType">Reistype</label>
+          <select id="inType">
+            <option value="city">Stedentrip</option>
+            <option value="cruise">Cruise</option>
+            <option value="combo">Combinatie (Cruise + verblijf)</option>
+          </select>
+        </div>
+        <div>
+          <label for="inTitle">Titel van de reis</label>
+          <input type="text" id="inTitle" placeholder="bijv. Valencia Voorjaarstrip">
+        </div>
+        <div>
+          <label for="inStart">Startdatum</label>
+          <input type="date" id="inStart">
+        </div>
+        <div>
+          <label for="inDays">Aantal dagen</label>
+          <input type="number" id="inDays" min="1" max="30" value="5">
+        </div>
+        <div>
+          <label for="inTravelers">Reisgezelschap</label>
+          <input type="text" id="inTravelers" value="2 volwassenen">
+        </div>
+        <div>
+          <label for="inBudget">Budgetniveau</label>
+          <select id="inBudget">
+            <option value="Budget">Budget</option>
+            <option value="Middenklasse" selected>Middenklasse</option>
+            <option value="Comfort">Comfort</option>
+            <option value="Luxe">Luxe</option>
+          </select>
+        </div>
+      </div>
+      <label for="inExcluded">Uitgesloten data (optioneel, bijv. 2027-04-03, 2027-06-27)</label>
+      <input type="text" id="inExcluded" placeholder="JJJJ-MM-DD, gescheiden door komma">
+    </div>
+
+    <div id="intakeStep2" style="display:none;">
+      <div id="intakeCityFields">
+        <div class="form-grid">
+          <div>
+            <label for="inDest">Stad / Bestemming</label>
+            <input type="text" id="inDest" placeholder="bijv. Málaga">
+          </div>
+          <div>
+            <label for="inAnchor">Ankerpunt (hotel / wijk)</label>
+            <input type="text" id="inAnchor" placeholder="bijv. Paseo Martiricos">
+          </div>
+          <div>
+            <label for="inPace">Reistempo</label>
+            <select id="inPace">
+              <option value="Rustig (1–2 stops/dag)">Rustig (1–2 stops/dag)</option>
+              <option value="Gemiddeld (2–3 stops/dag)" selected>Gemiddeld (2–3 stops/dag)</option>
+              <option value="Actief (4+ stops/dag)">Actief (4+ stops/dag)</option>
+            </select>
+          </div>
+          <div>
+            <label for="inTransport">Vervoer ter plaatse</label>
+            <select id="inTransport">
+              <option value="Vooral te voet">Vooral te voet</option>
+              <option value="Te voet & OV" selected>Te voet &amp; OV</option>
+              <option value="Taxi / huurauto">Taxi / huurauto</option>
+            </select>
+          </div>
+        </div>
+        <label for="inPlanBPref">Plan B-voorkeur (weer)</label>
+        <input type="text" id="inPlanBPref" value="Musea, overdekte markten en cafés">
+      </div>
+
+      <div id="intakeCruiseFields" style="display:none;">
+        <div class="form-grid">
+          <div>
+            <label for="inShip">Rederij / Schip</label>
+            <input type="text" id="inShip" placeholder="bijv. Mein Schiff 1">
+          </div>
+          <div>
+            <label for="inRegion">Regio &amp; Vertrekhaven</label>
+            <input type="text" id="inRegion" placeholder="bijv. Caribbean / La Romana">
+          </div>
+          <div>
+            <label for="inCabin">Hutvoorkeur</label>
+            <select id="inCabin">
+              <option value="Binnen">Binnen</option>
+              <option value="Buitenzicht">Buitenzicht</option>
+              <option value="Balkon (rustige ligging)" selected>Balkon (rustige ligging, weg van liften/bars)</option>
+              <option value="Suite">Suite</option>
+            </select>
+          </div>
+          <div>
+            <label for="inBuffer">All-aboard buffer (min)</label>
+            <select id="inBuffer">
+              <option value="60">60 min</option>
+              <option value="90" selected>90 min</option>
+              <option value="120">120 min</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="intakeStep3" style="display:none;">
+      <p class="muted" style="margin-top:0;">Voeg optioneel nul, één of meerdere excursies toe en koppel ze direct aan een dag in Plan A.</p>
+      <div class="form-grid">
+        <div>
+          <label for="inExcName">Naam excursie</label>
+          <input type="text" id="inExcName" placeholder="bijv. Kustwandeling">
+        </div>
+        <div>
+          <label for="inExcType">Type</label>
+          <select id="inExcType">
+            <option value="Zelfstandig (Te voet / OV)">Zelfstandig (Te voet / OV)</option>
+            <option value="Rederij / Tour">Rederij / Tour</option>
+          </select>
+        </div>
+        <div>
+          <label for="inExcDay">Dagkoppeling (optioneel)</label>
+          <select id="inExcDay"></select>
+        </div>
+        <div>
+          <label for="inExcTime">Starttijd (optioneel)</label>
+          <input type="time" id="inExcTime" value="10:00">
+        </div>
+        <div>
+          <label for="inExcDur">Geschatte duur</label>
+          <input type="text" id="inExcDur" placeholder="bijv. 3 uur">
+        </div>
+        <div>
+          <label for="inExcCost">Richtprijs</label>
+          <input type="text" id="inExcCost" placeholder="bijv. Gratis of €20 p.p.">
+        </div>
+      </div>
+      <button class="btn btn-sm" id="btnAddIntakeExc" type="button">+ Excursie toevoegen</button>
+      <div id="intakeExcList" style="margin-top:10px;"></div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;margin-top:16px;">
+      <button class="btn" id="btnIntakePrev" type="button" style="visibility:hidden;">Vorige</button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-primary" id="btnIntakeNext" type="button">Volgende</button>
+        <button class="btn btn-accent" id="btnIntakeSave" type="button" style="display:none;">Reis opslaan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const APP_VERSION = '2.4.9';
+  const CACHE_VERSION = 'cst-planner-v2.4.9';
+  const SCHEMA_VERSION = '2.0';
+  const DB_NAME = 'cst_planner_db';
+  const DB_VERSION = 1;
+
+  const MALAGA_COORDS = {
+    'malaga': [36.7213, -4.4214],
+    'málaga': [36.7213, -4.4214],
+    'paseo martiricos': [36.7266, -4.4241],
+    'alcazaba': [36.7212, -4.4158],
+    'gibralfaro': [36.7235, -4.4111],
+    'romeinse theater': [36.7210, -4.4168],
+    'cathedral': [36.7202, -4.4193],
+    'kathedraal': [36.7202, -4.4193],
+    'picasso': [36.7216, -4.4184],
+    'casa natal': [36.7236, -4.4176],
+    'carmen thyssen': [36.7216, -4.4227],
+    'pompidou': [36.7166, -4.4126],
+    'malaga museum': [36.7202, -4.4177],
+    'la concepción': [36.7611, -4.4259],
+    'málaga park': [36.7192, -4.4155],
+    'muelle uno': [36.7155, -4.4116],
+    'la farola': [36.7146, -4.4112],
+    'malagueta': [36.7196, -4.4071],
+    'pedregalejo': [36.7215, -4.3792],
+    'el palo': [36.7191, -4.3612],
+    'soho': [36.7149, -4.4240],
+    'contemporáneo': [36.7138, -4.4249],
+    'atarazanas': [36.7185, -4.4239],
+    'antigua casa de guardia': [36.7176, -4.4242],
+    'el pimpi': [36.7217, -4.4179],
+    'larios': [36.7203, -4.4216],
+    'maría zambrano': [36.7116, -4.4316],
+    'caminito del rey': [36.9154, -4.7729],
+    'el chorro': [36.9061, -4.7595],
+    'merced': [36.7236, -4.4171]
+  };
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function slugify(str) {
+    return String(str || 'item')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'item';
+  }
+
+  function deterministicId(prefix, text, extra) {
+    return prefix + '-' + slugify(text + (extra != null ? '-' + extra : ''));
+  }
+
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const toRad = d => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function parseValidCoord(val) {
+    if (val === null || val === undefined || val === '') return null;
+    const n = Number(val);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function lookupCoords(locationStr, fallback) {
+    if (!locationStr) return fallback || null;
+    const low = String(locationStr).toLowerCase();
+    // Sort keys longest-first and skip generic city names ('malaga', 'málaga') until specific landmarks are checked
+    const keys = Object.keys(MALAGA_COORDS).sort((a, b) => b.length - a.length);
+    for (const key of keys) {
+      if (key === 'malaga' || key === 'málaga') continue;
+      if (low.includes(key)) return MALAGA_COORDS[key];
+    }
+    if (low.includes('málaga') || low.includes('malaga')) {
+      return fallback || MALAGA_COORDS['málaga'];
+    }
+    return fallback || null;
+  }
+
+  function buildAppleMapsUrl(lat, lng, mode, queryText) {
+    const dirflg = mode === 'ov' ? 'r' : 'w';
+    const base = 'https:' + '//maps.apple.com/';
+    const nLat = Number(lat);
+    const nLng = Number(lng);
+    if (Number.isFinite(nLat) && Number.isFinite(nLng) && (nLat !== 0 || nLng !== 0)) {
+      return base + '?daddr=' + encodeURIComponent(nLat + ',' + nLng) + '&dirflg=' + dirflg;
+    }
+    if (queryText) {
+      return base + '?q=' + encodeURIComponent(String(queryText));
+    }
+    return '';
+  }
+
+  function getHolidayNotice(dateStr) {
+    if (!dateStr) return null;
+    if (dateStr.endsWith('-12-31')) return 'Let op (31 dec): veel musea, markten en tuinen sluiten eerder (vaak rond 15:00).';
+    if (dateStr.endsWith('-01-01')) return 'Nieuwjaarsdag (1 jan): veel musea, markten en Caminito del Rey zijn gesloten.';
+    if (dateStr.endsWith('-01-06')) return 'Driekoningen (6 jan): veel winkels en sommige musea zijn gesloten.';
+    const d = new Date(dateStr + 'T12:00:00');
+    if (!isNaN(d.getTime()) && d.getDay() === 1) {
+      return 'Maandag: controleer sluitingsdagen van musea (veel musea zijn maandag dicht).';
+    }
+    return null;
+  }
+
+  /* ---------------- Preloaded Default Trips ---------------- */
+  const DEFAULT_TRIPS = [
+    {
+      schemaVersion: SCHEMA_VERSION,
+      id: 'demo-city-malaga',
+      type: 'city',
+      meta: {
+        title: 'Málaga Stedentrip (11 dagen)',
+        subtitle: '28 dec 2026 – 7 jan 2027 · 2 volwassenen · Zelfstandig te voet & OV',
+        anchor: 'Paseo Martiricos, Málaga',
+        anchorCoords: [36.7266, -4.4241],
+        weather: 'Mild winterweer: gemiddeld ca. 17°C overdag, zonnige middagen en kans op een bui.',
+        timezoneOffset: '+01:00',
+        allAboardBufferMin: 0
+      },
+      days: [
+        {
+          id: 'malaga-day-1',
+          dayNumber: 1,
+          date: '2026-12-28',
+          title: 'Aankomst & Málaga Park / Muelle Uno',
+          distance: 'ca. 4,5 km',
+          cost: '€0–€25 p.p.',
+          summary: 'Rustige aankomstdag in Málaga langs het stadspark en de havenpromenade.',
+          planBText: 'Bij regen: overdekt café of Malaga Museum (di–za).',
+          planA: [
+            { id: 'm1-1', time: '16:30', title: 'Wandeling door Málaga Park', description: 'Subtropische tuinen tussen centrum en haven.', location: 'Málaga Park', lat: 36.7192, lng: -4.4155, mode: 'walk', cost: '€0' },
+            { id: 'm1-2', time: '18:00', title: 'Avondwandeling Muelle Uno', description: 'Uitzicht op de verlichte Alcazaba en haven.', location: 'Muelle Uno', lat: 36.7155, lng: -4.4116, mode: 'walk', cost: '€0' }
+          ],
+          planB: [
+            { id: 'm1-b1', time: '16:30', title: 'Schuilen in Malaga Museum', description: 'Archeologie en schone kunsten in Palacio de la Aduana.', location: 'Malaga Museum', lat: 36.7202, lng: -4.4177, mode: 'walk', cost: '€0–€2' }
+          ]
+        },
+        {
+          id: 'malaga-day-2',
+          dayNumber: 2,
+          date: '2026-12-29',
+          title: 'Alcazaba, Romeins Theater & Gibralfaro',
+          distance: 'ca. 6,5 km',
+          cost: '€10–€35 p.p.',
+          summary: 'Andalusisch erfgoed, binnentuinen en panorama over stad en kust.',
+          planBText: 'Bij regen: Malaga Museum en Bodega El Pimpi.',
+          planA: [
+            { id: 'm2-1', time: '09:30', title: 'Alcazaba', description: 'Moors paleis en vestingwerk op de heuvel.', location: 'Alcazaba, Málaga', lat: 36.7212, lng: -4.4158, mode: 'walk', cost: 'Combiticket' },
+            { id: 'm2-2', time: '11:45', title: 'Romeins Theater', description: 'Antiek theater aan de voet van de heuvel.', location: 'Romeinse Theater, Málaga', lat: 36.7210, lng: -4.4168, mode: 'walk', cost: 'Gratis buitenom' },
+            { id: 'm2-3', time: '15:15', title: 'Castillo de Gibralfaro', description: 'Panoramisch uitzicht over Málaga.', location: 'Castillo de Gibralfaro', lat: 36.7235, lng: -4.4111, mode: 'walk', cost: 'Combiticket' }
+          ],
+          planB: []
+        },
+        {
+          id: 'malaga-day-9',
+          dayNumber: 9,
+          date: '2027-01-06',
+          title: 'Caminito del Rey (14:40)',
+          distance: 'ca. 7,7 km',
+          cost: '€20–€45 p.p.',
+          summary: 'Zelfstandige OV-dagtrip naar de beroemde kloofwandeling vanuit El Chorro.',
+          planBText: 'Bij harde wind/sluiting: blijf in Málaga voor musea of bodega.',
+          planA: [
+            { id: 'm9-1', time: '11:30', title: 'Trein Málaga María Zambrano → El Chorro', description: 'Cercanías/Media Distancia (ca. 50–60 min).', location: 'Estación de Málaga María Zambrano', lat: 36.7116, lng: -4.4316, mode: 'ov', cost: '€5–€8 p.p.' },
+            { id: 'm9-2', time: '14:40', title: 'Start Caminito del Rey', description: 'Kloofwandeling langs steile rotswanden. Geen paraplu toegestaan.', location: 'Caminito del Rey', lat: 36.9154, lng: -4.7729, mode: 'walk', cost: 'Ticket vooraf' }
+          ],
+          planB: []
+        }
+      ],
+      excursions: [
+        {
+          id: 'exc-pedregalejo',
+          name: 'Kustwandeling Pedregalejo & El Palo',
+          type: 'Zelfstandig (Te voet / Bus)',
+          status: 'Gepland',
+          totalDistanceKm: 5.8,
+          totalDuration: '3,5 – 4 uur (incl. stops)',
+          estimatedCost: 'Gratis (OV terug: €1,40 p.p.)',
+          verdict: 'Zelfstandig',
+          note: 'Vlakke kustpromenade langs visserswijken en kleine baaien.',
+          diyGuide: {
+            startPoint: { name: 'Muelle Uno / Vuurtoren La Farola', lat: 36.7146, lng: -4.4112 },
+            endPoint: { name: 'Boulevard El Palo', lat: 36.7191, lng: -4.3612 },
+            prepChecklist: [
+              'Water en zonnebril meenemen (weinig schaduw op de boulevard).',
+              'Contactloos betalen of buskaartje voor terugweg (Lijn 3 of 11).'
+            ],
+            steps: [
+              { step: 1, time: '10:00', title: 'La Farola & Playa de la Malagueta', mode: 'Te voet', distanceKm: 1.2, durationMin: 15, stayMin: 15, lat: 36.7196, lng: -4.4071, highlights: 'Vuurtoren, stadsstrand en de bekende Malagueta-letters.', cost: 'Gratis' },
+              { step: 2, time: '10:45', title: 'Visserswijk Pedregalejo', mode: 'Te voet', distanceKm: 2.8, durationMin: 35, stayMin: 45, lat: 36.7215, lng: -4.3792, highlights: 'Kleine baaien, vissershuisjes en koffiestop langs het water.', cost: 'Gratis' },
+              { step: 3, time: '12:15', title: 'Boulevard El Palo (Lunch)', mode: 'Te voet', distanceKm: 1.8, durationMin: 22, stayMin: 60, lat: 36.7191, lng: -4.3612, highlights: 'Lokale vis/tapas aan het strand.', cost: '€12–€20 p.p.' }
+            ],
+            returnAdvice: 'Terug te voet of met EMT-stadsbus lijn 3 / 11 richting Alameda Principal (±20 min, €1,40 p.p.).',
+            emergencyFallback: 'Taxi vanaf Paseo Marítimo El Palo terug naar centrum (±€12–15, 15 min).',
+            planB: 'Bij harde wind of regen: bezoek Centre Pompidou Málaga bij Muelle Uno.'
+          }
+        }
+      ],
+      packingList: [
+        { id: 'pk-1', category: 'Documenten & Geld', text: 'Geldig paspoort / ID-kaart' },
+        { id: 'pk-2', category: 'Documenten & Geld', text: 'Caminito del Rey ticket & treintickets' },
+        { id: 'pk-3', category: 'Kleding & Schoenen', text: 'Comfortabele wandelschoenen met grip' },
+        { id: 'pk-4', category: 'Kleding & Schoenen', text: 'Regenjas (paraplu verboden op Caminito del Rey)' },
+        { id: 'pk-5', category: 'Elektronica', text: 'Powerbank & oplader' }
+      ]
+    },
+    {
+      schemaVersion: SCHEMA_VERSION,
+      id: 'demo-cruise-ms1',
+      type: 'cruise',
+      meta: {
+        title: 'Mein Schiff 1 — Caribbean (14 dagen)',
+        subtitle: '17 nov – 1 dec 2027 · Vertrek La Romana · Balkonhut (rustige ligging)',
+        anchor: 'La Romana Cruise Terminal',
+        anchorCoords: [18.4148, -68.9604],
+        weather: 'Tropisch warm: ca. 29°C met korte buien.',
+        timezoneOffset: '-04:00',
+        allAboardBufferMin: 90,
+        boardingIso: '2027-11-17T18:00:00-04:00'
+      },
+      days: [
+        {
+          id: 'ms1-day-1',
+          dayNumber: 1,
+          date: '2027-11-17',
+          title: 'Inscheping La Romana',
+          allAboard: '21:00',
+          distance: 'ca. 2,0 km',
+          cost: 'Inclusief',
+          summary: 'Aankomst op de kade en rustig verkennen van het schip.',
+          planBText: 'Bij regen: binnenlounges en restaurants op dek 4/5.',
+          planA: [
+            { id: 'ms1-1', time: '14:00', title: 'Inscheping & hutverkenning', description: 'Check rustige balkonhut weg van liften en bars.', location: 'La Romana Cruise Terminal', lat: 18.4148, lng: -68.9604, mode: 'walk', cost: 'Inclusief' }
+          ],
+          planB: []
+        },
+        {
+          id: 'ms1-day-2',
+          dayNumber: 2,
+          date: '2027-11-18',
+          title: 'Zeedag (Ontspanning)',
+          allAboard: '',
+          distance: '—',
+          cost: 'Inclusief',
+          summary: 'Volledige zeedag op weg naar de volgende haven.',
+          planBText: 'Wellness, lezing of theatervoorstelling.',
+          planA: [
+            { id: 'ms1-2', time: '10:00', title: 'Ochtendwandeling dek', description: 'Frisse zeelucht en uitzicht over de Caribbean.', location: 'Mein Schiff 1', lat: 18.1000, lng: -68.5000, mode: 'walk', cost: 'Inclusief' }
+          ],
+          planB: []
+        }
+      ],
+      excursions: [
+        {
+          id: 'exc-cozumel-diy',
+          name: 'Boulevard & Centrumwandeling',
+          type: 'Zelfstandig (Te voet)',
+          status: 'Optie',
+          totalDistanceKm: 4.2,
+          totalDuration: '2,5 uur',
+          estimatedCost: 'Gratis',
+          verdict: 'Zelfstandig',
+          note: 'Op loopafstand vanaf de terminal, met ruime all-aboard marge.'
+        }
+      ],
+      packingList: [
+        { id: 'pk-c1', category: 'Documenten & Geld', text: 'Paspoort & cruise-boardingpass' },
+        { id: 'pk-c2', category: 'Cruise / Stedentrip Extra', text: 'Kleding voor thema-avonden & zwemkleding' }
+      ]
+    }
+  ];
+
+  /* ---------------- IndexedDB Wrapper ---------------- */
+  const MemoryStore = { tripData: {}, userState: {}, backups: [] };
+  let dbInstance = null;
+
+  function openDb() {
+    return new Promise((resolve) => {
+      if (!('indexedDB' in window)) return resolve(null);
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('tripData')) db.createObjectStore('tripData', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('userState')) db.createObjectStore('userState', { keyPath: 'tripId' });
+        if (!db.objectStoreNames.contains('backups')) db.createObjectStore('backups', { keyPath: 'id' });
+      };
+      req.onsuccess = () => { dbInstance = req.result; resolve(dbInstance); };
+      req.onerror = () => resolve(null);
+    });
+  }
+
+  function idbGetAll(store) {
+    return new Promise((resolve) => {
+      if (!dbInstance) {
+        if (store === 'backups') return resolve([...MemoryStore.backups]);
+        return resolve(Object.values(MemoryStore[store] || {}));
+      }
+      const tx = dbInstance.transaction(store, 'readonly');
+      const req = tx.objectStore(store).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => resolve([]);
+    });
+  }
+
+  function idbPut(store, val) {
+    return new Promise((resolve) => {
+      if (!dbInstance) {
+        if (store === 'backups') MemoryStore.backups.push(val);
+        else MemoryStore[store][val.id || val.tripId] = val;
+        return resolve();
+      }
+      const tx = dbInstance.transaction(store, 'readwrite');
+      tx.objectStore(store).put(val);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  }
+
+  function idbClear(store) {
+    return new Promise((resolve) => {
+      if (!dbInstance) {
+        if (store === 'backups') MemoryStore.backups = [];
+        else MemoryStore[store] = {};
+        return resolve();
+      }
+      const tx = dbInstance.transaction(store, 'readwrite');
+      tx.objectStore(store).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  }
+
+  /* ---------------- App State ---------------- */
+  const State = {
+    trips: [],
+    activeTripId: null,
+    activeTab: 'dagplan',
+    excursionFilter: 'all',
+    userStates: {},
+    weatherCache: {},
+    leafletReady: false,
+    desktopMap: null,
+    mobileMap: null,
+    intakeStep: 1,
+    intakeExcursions: []
+  };
+
+  function getActiveTrip() {
+    return State.trips.find(t => t.id === State.activeTripId) || State.trips[0] || null;
+  }
+
+  function getUserState(tripId) {
+    if (!State.userStates[tripId]) {
+      State.userStates[tripId] = {
+        tripId,
+        activeDayId: null,
+        planChoice: {},
+        notes: {},
+        checkedSlots: {},
+        checkedPacking: {},
+        customPacking: [],
+        linkedExcursions: [],
+        onboardingDismissed: false,
+        updatedAt: new Date().toISOString()
+      };
+    }
+    return State.userStates[tripId];
+  }
+
+  async function saveUserState(tripId) {
+    const us = getUserState(tripId);
+    us.updatedAt = new Date().toISOString();
+    await idbPut('userState', us);
+  }
+
+  async function saveTrip(trip) {
+    await idbPut('tripData', trip);
+  }
+
+  async function createAutoBackup(label) {
+    const snapshot = {
+      id: 'bkp-' + Date.now(),
+      label: label || 'Automatische backup',
+      createdAt: new Date().toISOString(),
+      trips: JSON.parse(JSON.stringify(State.trips)),
+      userStates: JSON.parse(JSON.stringify(State.userStates))
+    };
+    await idbPut('backups', snapshot);
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 3200);
+  }
+
+  /* ---------------- Merge Helpers (v2.4.9) ---------------- */
+  function mergeArrayById(existingArr, incomingArr) {
+    const map = new Map();
+    (Array.isArray(existingArr) ? existingArr : []).forEach(item => {
+      if (item && item.id) map.set(item.id, item);
+    });
+    (Array.isArray(incomingArr) ? incomingArr : []).forEach(item => {
+      if (item && item.id) map.set(item.id, item);
+    });
+    return Array.from(map.values());
+  }
+
+  function mergeTripData(existingTrip, incomingTrip) {
+    const mergedMeta = Object.assign({}, existingTrip.meta || {}, incomingTrip.meta || {});
+    const dayMap = new Map();
+    (Array.isArray(existingTrip.days) ? existingTrip.days : []).forEach(d => dayMap.set(d.id, d));
+    (Array.isArray(incomingTrip.days) ? incomingTrip.days : []).forEach(incDay => {
+      if (!dayMap.has(incDay.id)) {
+        dayMap.set(incDay.id, incDay);
+      } else {
+        const cur = dayMap.get(incDay.id);
+        dayMap.set(incDay.id, Object.assign({}, cur, incDay, {
+          planA: mergeArrayById(cur.planA, incDay.planA),
+          planB: mergeArrayById(cur.planB, incDay.planB)
+        }));
+      }
+    });
+    const mergedDays = Array.from(dayMap.values()).sort((a, b) => Number(a.dayNumber) - Number(b.dayNumber));
+    return Object.assign({}, existingTrip, incomingTrip, {
+      meta: mergedMeta,
+      days: mergedDays,
+      excursions: mergeArrayById(existingTrip.excursions, incomingTrip.excursions),
+      packingList: mergeArrayById(existingTrip.packingList, incomingTrip.packingList)
+    });
+  }
+
+  function mergeUserState(existingUs, incomingUs) {
+    if (!existingUs) return incomingUs;
+    if (!incomingUs) return existingUs;
+    const exTime = new Date(existingUs.updatedAt || 0).getTime();
+    const inTime = new Date(incomingUs.updatedAt || 0).getTime();
+    const newer = inTime >= exTime ? incomingUs : existingUs;
+    const older = inTime >= exTime ? existingUs : incomingUs;
+    return Object.assign({}, older, newer, {
+      planChoice: Object.assign({}, older.planChoice || {}, newer.planChoice || {}),
+      notes: Object.assign({}, older.notes || {}, newer.notes || {}),
+      checkedSlots: Object.assign({}, older.checkedSlots || {}, newer.checkedSlots || {}),
+      checkedPacking: Object.assign({}, older.checkedPacking || {}, newer.checkedPacking || {}),
+      customPacking: mergeArrayById(older.customPacking, newer.customPacking),
+      updatedAt: new Date(Math.max(exTime, inTime, Date.now())).toISOString()
+    });
+  }
+
+  /* ---------------- Import Adapter (v2.4.9) ---------------- */
+  function normalizeImportedTrip(rawInput) {
+    let source = rawInput;
+    let incomingUserStates = {};
+    if (source && typeof source === 'object' && !Array.isArray(source)) {
+      if (source.userStates && typeof source.userStates === 'object') {
+        incomingUserStates = source.userStates;
+      }
+      if (Array.isArray(source.trips)) source = source.trips;
+      else if (source.tripData && typeof source.tripData === 'object') source = source.tripData;
+      else if (source.trip && typeof source.trip === 'object') source = source.trip;
+      else if (source.data && typeof source.data === 'object') source = source.data;
+    }
+    const items = Array.isArray(source) ? source : [source];
+    const report = {
+      trips: [],
+      userStates: incomingUserStates,
+      totalExcursions: 0,
+      tripLevelExcursions: 0,
+      dayNestedExcursions: 0,
+      packingItems: 0,
+      warnings: []
+    };
+
+    for (const raw of items) {
+      if (!raw || typeof raw !== 'object') continue;
+      const meta = raw.meta || {};
+      const title = meta.title || raw.title || raw.name || 'Geïmporteerde reis';
+      const tripId = raw.id || deterministicId('trip', title);
+      const anchorStr = meta.accommodation || meta.anchor || title;
+      const anchorCoords = Array.isArray(meta.anchorCoords) ? meta.anchorCoords : lookupCoords(anchorStr, lookupCoords(title, [36.7213, -4.4214]));
+
+      const trip = {
+        schemaVersion: SCHEMA_VERSION,
+        id: tripId,
+        type: raw.type === 'cruise' ? 'cruise' : 'city',
+        meta: {
+          title: String(title),
+          subtitle: meta.subtitle || raw.subtitle || '',
+          anchor: anchorStr,
+          anchorCoords: anchorCoords,
+          weather: meta.weather || '',
+          timezoneOffset: meta.timezoneOffset || '+01:00',
+          allAboardBufferMin: Number(meta.allAboardBufferMin || raw.returnBuffer || 90),
+          boardingIso: meta.boardingIso || ''
+        },
+        days: [],
+        excursions: [],
+        packingList: []
+      };
+
+      const excMap = new Map();
+      function addExc(ex, fromDay) {
+        if (!ex || typeof ex !== 'object') return;
+        const name = ex.name || ex.title || ex.naam || '';
+        if (!name) return;
+        const id = ex.id || deterministicId('exc', name, fromDay || null);
+        if (excMap.has(id)) return;
+        const normalized = {
+          id,
+          name: String(name),
+          type: ex.type || ex.verdict || ex.rec || 'Zelfstandig',
+          status: ex.status || (ex.verdict ? 'Vergelijking' : 'Gepland'),
+          totalDistanceKm: ex.totalDistanceKm || ex.distanceKm || ex.afstandKm || null,
+          totalDuration: ex.totalDuration || ex.duration || ex.duur || '',
+          estimatedCost: ex.estimatedCost || ex.cost || ex.prijs || ex.diyMeta || '',
+          verdict: ex.verdict || '',
+          note: ex.note || ex.verdictNote || ex.diff || ex.recMeta || ex.description || '',
+          diy: ex.diy || '',
+          rec: ex.rec || '',
+          diyGuide: ex.diyGuide || null
+        };
+        excMap.set(id, normalized);
+        report.totalExcursions++;
+        if (fromDay) report.dayNestedExcursions++;
+        else report.tripLevelExcursions++;
+      }
+
+      const tripExcKeys = ['excursions', 'excursies', 'excursionsComparison', 'activities', 'tours', 'uitstapjes'];
+      for (const k of tripExcKeys) {
+        const val = raw[k];
+        if (Array.isArray(val)) val.forEach(e => addExc(e, null));
+        else if (val && typeof val === 'object') Object.values(val).forEach(e => addExc(e, null));
+      }
+
+      const rawDays = Array.isArray(raw.days) ? raw.days : [];
+      trip.days = rawDays.map((d, idx) => {
+        const dayNum = Number(d.dayNumber || d.day || idx + 1);
+        const dayId = d.id || deterministicId(tripId + '-day', String(dayNum));
+        const nestedKeys = ['excursions', 'excursies', 'excursionsComparison'];
+        for (const nk of nestedKeys) {
+          if (Array.isArray(d[nk])) d[nk].forEach(e => addExc(e, dayNum));
+        }
+
+        const rawPlanA = Array.isArray(d.planA) ? d.planA : (Array.isArray(d.stops) ? d.stops : (Array.isArray(d.slots) ? d.slots : []));
+        const planA = rawPlanA.map((s, sIdx) => {
+          const loc = s.location || s.address || '';
+          const pLat = parseValidCoord(s.lat ?? s.latitude ?? (s.coords && s.coords[0]));
+          const pLng = parseValidCoord(s.lng ?? s.lon ?? s.longitude ?? (s.coords && s.coords[1]));
+          const hasExplicitCoords = pLat !== null && pLng !== null && (pLat !== 0 || pLng !== 0);
+          // Only fall back to known landmark lookup (NOT blind anchorCoords) so Apple Maps falls back to ?q=<location>
+          const coords = hasExplicitCoords
+            ? [pLat, pLng]
+            : lookupCoords(loc + ' ' + (s.name || s.title || ''), null);
+          return {
+            id: s.id || deterministicId(dayId + '-a', s.title || s.name || 'stop', sIdx),
+            time: s.time || '',
+            title: s.title || s.name || 'Activiteit',
+            description: s.description || s.details || s.note || '',
+            location: loc,
+            lat: coords ? coords[0] : null,
+            lng: coords ? coords[1] : null,
+            mode: (s.mode === 'ov' || String(s.details || '').toLowerCase().includes('trein')) ? 'ov' : 'walk',
+            cost: s.cost || ''
+          };
+        });
+
+        let planB = [];
+        let planBText = d.planBText || '';
+        if (typeof d.planB === 'string') planBText = d.planB;
+        else if (Array.isArray(d.planB)) {
+          planB = d.planB.map((s, sIdx) => ({
+            id: s.id || deterministicId(dayId + '-b', s.title || s.name || 'alt', sIdx),
+            time: s.time || '',
+            title: s.title || s.name || 'Plan B',
+            description: s.description || s.details || '',
+            location: s.location || '',
+            lat: parseValidCoord(s.lat ?? s.latitude ?? (s.coords && s.coords[0])),
+            lng: parseValidCoord(s.lng ?? s.lon ?? s.longitude ?? (s.coords && s.coords[1])),
+            mode: 'walk',
+            cost: s.cost || ''
+          }));
+        }
+
+        return {
+          id: dayId,
+          dayNumber: dayNum,
+          date: d.date || '',
+          title: d.title || ('Dag ' + dayNum),
+          allAboard: d.allAboard || '',
+          distance: d.distance || '',
+          cost: d.cost || '',
+          summary: d.summary || '',
+          planBText,
+          planA,
+          planB
+        };
+      });
+
+      trip.excursions = Array.from(excMap.values());
+
+      if (raw.checklist && typeof raw.checklist === 'object' && !Array.isArray(raw.checklist)) {
+        for (const [cat, arr] of Object.entries(raw.checklist)) {
+          if (Array.isArray(arr)) {
+            arr.forEach(txt => {
+              trip.packingList.push({
+                id: deterministicId('pk', cat + '-' + txt),
+                category: cat,
+                text: String(txt)
+              });
+              report.packingItems++;
+            });
+          }
+        }
+      } else if (Array.isArray(raw.packingList)) {
+        raw.packingList.forEach(p => {
+          const text = typeof p === 'string' ? p : (p.text || p.name || '');
+          const cat = (typeof p === 'object' && p.category) ? p.category : 'Algemeen';
+          if (text) {
+            trip.packingList.push({ id: p.id || deterministicId('pk', cat + '-' + text), category: cat, text: String(text) });
+            report.packingItems++;
+          }
+        });
+      }
+
+      if (!trip.days.length) report.warnings.push('Geen dagen gevonden in "' + title + '".');
+      report.trips.push(trip);
+    }
+
+    return report;
+  }
+
+  /* ---------------- Weather (online-aware cache) ---------------- */
+  async function fetchWeatherLabel(trip, day) {
+    const cacheKey = trip.id + '|' + (day ? day.date : 'trip');
+    const cached = State.weatherCache[cacheKey];
+    if (cached && cached.live) return cached.label;
+    if (cached && !navigator.onLine) return cached.label;
+
+    const fallbackText = trip.meta.weather
+      ? trip.meta.weather.slice(0, 48) + ' [Klimaatindicatie]'
+      : 'Weer: geen klimaatdata [Offline]';
+
+    if (!navigator.onLine) {
+      State.weatherCache[cacheKey] = { label: fallbackText, live: false };
+      return fallbackText;
+    }
+    const coords = (trip.meta.anchorCoords && trip.meta.anchorCoords.length === 2) ? trip.meta.anchorCoords : null;
+    if (!coords) {
+      State.weatherCache[cacheKey] = { label: fallbackText, live: false };
+      return fallbackText;
+    }
+
+    try {
+      const url = 'https:' + '//api.open-meteo.com/v1/forecast?latitude=' + coords[0] + '&longitude=' + coords[1] + '&current_weather=true';
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (data && data.current_weather) {
+        const temp = Math.round(data.current_weather.temperature);
+        const label = 'Actueel: ' + temp + '°C [Live Open-Meteo]';
+        State.weatherCache[cacheKey] = { label, live: true };
+        return label;
+      }
+    } catch (_) {
+      // Fall back quietly to climate indication
+    }
+    State.weatherCache[cacheKey] = { label: fallbackText, live: false };
+    return fallbackText;
+  }
+
+  /* ---------------- Map Rendering (Offline SVG Fallback) ---------------- */
+  function renderSvgMap(container, points, captionEl) {
+    if (!container) return;
+    const valid = points.filter(p => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)));
+    if (!valid.length) {
+      container.innerHTML = '<div style="padding:20px;text-align:center;color:#5b6b79;">Geen coördinaten voor deze dag.</div>';
+      if (captionEl) captionEl.textContent = '';
+      return;
+    }
+    const lats = valid.map(p => Number(p.lat));
+    const lngs = valid.map(p => Number(p.lng));
+    const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+    const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+    const padLat = (maxLat - minLat) * 0.18 || 0.01;
+    const padLng = (maxLng - minLng) * 0.18 || 0.01;
+    const w = 400, h = 280;
+    const project = (lat, lng) => {
+      const x = 32 + ((lng - (minLng - padLng)) / ((maxLng + padLng) - (minLng - padLng))) * (w - 64);
+      const y = h - 32 - ((lat - (minLat - padLat)) / ((maxLat + padLat) - (minLat - padLat))) * (h - 64);
+      return [x, y];
+    };
+    const coords = valid.map(p => project(Number(p.lat), Number(p.lng)));
+    const poly = coords.map(c => c[0].toFixed(1) + ',' + c[1].toFixed(1)).join(' ');
+    const markers = valid.map((p, i) => {
+      const [x, y] = coords[i];
+      return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="10" fill="#0e7c86" stroke="#fff" stroke-width="2" />' +
+             '<text x="' + x.toFixed(1) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">' + (i + 1) + '</text>';
+    }).join('');
+
+    container.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="100%" role="img" aria-label="Offline routekaart">' +
+      '<rect width="' + w + '" height="' + h + '" fill="#eaf1f5"/>' +
+      '<polyline points="' + poly + '" fill="none" stroke="#0f3d5e" stroke-width="3" stroke-dasharray="6,4"/>' +
+      markers +
+      '</svg>';
+
+    let totalKm = 0;
+    for (let i = 1; i < valid.length; i++) {
+      totalKm += haversineKm(valid[i - 1].lat, valid[i - 1].lng, valid[i].lat, valid[i].lng);
+    }
+    if (captionEl) captionEl.textContent = valid.length + ' stops · hemelsbreed ~' + totalKm.toFixed(1) + ' km';
+  }
+
+  function renderMapForActiveDayOnly() {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const us = getUserState(trip.id);
+    const day = trip.days.find(d => d.id === us.activeDayId) || trip.days[0];
+    if (!day) return;
+    const plan = us.planChoice[day.id] || 'A';
+    const slots = plan === 'B' ? (Array.isArray(day.planB) ? day.planB : []) : (Array.isArray(day.planA) ? day.planA : []);
+    const pts = slots.length ? slots : (Array.isArray(day.planA) ? day.planA : []);
+    renderSvgMap(document.getElementById('desktopMap'), pts, document.getElementById('mapCaption'));
+    renderSvgMap(document.getElementById('mobileMap'), pts, document.getElementById('mapCaptionMobile'));
+  }
+
+  /* ---------------- UI Rendering ---------------- */
+  function renderHeader() {
+    document.getElementById('versionBadge').textContent = 'v' + APP_VERSION;
+    const ob = document.getElementById('onlineBadge');
+    if (navigator.onLine) {
+      ob.textContent = 'Online';
+      ob.className = 'badge badge-online';
+    } else {
+      ob.textContent = 'Offline';
+      ob.className = 'badge badge-offline';
+    }
+
+    const sel = document.getElementById('tripSelector');
+    sel.innerHTML = State.trips.map(t =>
+      '<option value="' + escapeHtml(t.id) + '"' + (t.id === State.activeTripId ? ' selected' : '') + '>' + escapeHtml(t.meta.title) + '</option>'
+    ).join('');
+
+    const trip = getActiveTrip();
+    const cd = document.getElementById('countdownBadge');
+    if (trip && trip.type === 'cruise' && trip.meta.boardingIso) {
+      const diffMs = new Date(trip.meta.boardingIso).getTime() - Date.now();
+      if (diffMs > 0) {
+        const days = Math.floor(diffMs / 86400000);
+        cd.textContent = 'Boarding over ' + days + ' dgn';
+        cd.style.display = 'inline-flex';
+      } else {
+        cd.style.display = 'none';
+      }
+    } else {
+      cd.style.display = 'none';
+    }
+  }
+
+  function renderDayPlan() {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const us = getUserState(trip.id);
+    if (!us.activeDayId || !trip.days.some(d => d.id === us.activeDayId)) {
+      const today = new Date().toISOString().slice(0, 10);
+      const todayDay = trip.days.find(d => d.date === today);
+      us.activeDayId = (todayDay || trip.days[0] || {}).id || null;
+    }
+
+    const pills = document.getElementById('dayPills');
+    pills.innerHTML = trip.days.map(d =>
+      '<button class="day-pill' + (d.id === us.activeDayId ? ' active' : '') + '" data-day-id="' + escapeHtml(d.id) + '" type="button">' +
+      '<span>Dag ' + escapeHtml(d.dayNumber) + '</span>' +
+      (d.date ? '<small>' + escapeHtml(d.date.slice(5)) + '</small>' : '') +
+      '</button>'
+    ).join('');
+
+    pills.querySelectorAll('.day-pill').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        us.activeDayId = btn.dataset.dayId;
+        await saveUserState(trip.id);
+        renderDayPlan();
+      });
+    });
+
+    const day = trip.days.find(d => d.id === us.activeDayId);
+    const wrap = document.getElementById('dayContent');
+    if (!day) {
+      wrap.innerHTML = '<div class="card"><p class="muted">Geen dagen beschikbaar.</p></div>';
+      return;
+    }
+
+    const plan = us.planChoice[day.id] || 'A';
+    const slots = plan === 'B' ? (Array.isArray(day.planB) ? day.planB : []) : (Array.isArray(day.planA) ? day.planA : []);
+    const holidayNotice = getHolidayNotice(day.date);
+
+    let slotsHtml = '';
+    if (plan === 'B' && !slots.length && day.planBText) {
+      slotsHtml = '<div class="diy-box"><strong>Plan B (Slechtweer-alternatief):</strong><p style="margin:6px 0 0 0;">' + escapeHtml(day.planBText) + '</p></div>';
+    } else if (!slots.length) {
+      slotsHtml = '<p class="muted">Geen activiteiten in Plan ' + plan + '.</p>';
+    } else {
+      slotsHtml = slots.map(s => {
+        const checked = Boolean(us.checkedSlots[s.id]);
+        const mapsUrl = buildAppleMapsUrl(s.lat, s.lng, s.mode, s.location || s.title);
+        return '<div class="slot-item' + (checked ? ' checked' : '') + '">' +
+          '<div class="slot-header">' +
+          '<div>' +
+          '<div class="slot-time">' + escapeHtml(s.time || '—') + (s.cost ? ' · ' + escapeHtml(s.cost) : '') + '</div>' +
+          '<div class="slot-title">' + escapeHtml(s.title) + '</div>' +
+          '</div>' +
+          '<input type="checkbox" class="slot-check" data-slot-id="' + escapeHtml(s.id) + '"' + (checked ? ' checked' : '') + ' aria-label="Afvinken">' +
+          '</div>' +
+          (s.description ? '<p class="muted" style="margin:4px 0;">' + escapeHtml(s.description) + '</p>' : '') +
+          '<div class="slot-actions">' +
+          (mapsUrl ? '<a class="btn btn-sm" href="' + escapeHtml(mapsUrl) + '" target="_blank" rel="noopener">Apple Kaarten</a>' : '') +
+          '<button class="btn btn-sm btn-danger btn-remove-slot" data-slot-id="' + escapeHtml(s.id) + '" data-plan="' + escapeHtml(plan) + '" type="button">Verwijder</button>' +
+          '</div>' +
+          '</div>';
+      }).join('');
+    }
+
+    wrap.innerHTML = '<div class="card">' +
+      '<h2>Dag ' + escapeHtml(day.dayNumber) + ': ' + escapeHtml(day.title) + '</h2>' +
+      '<div class="context-strip">' +
+      (day.date ? '<span class="badge badge-accent">' + escapeHtml(day.date) + '</span>' : '') +
+      (day.distance ? '<span class="badge badge-ok">' + escapeHtml(day.distance) + '</span>' : '') +
+      (day.allAboard ? '<span class="badge badge-warn">All-aboard: ' + escapeHtml(day.allAboard) + ' (buffer ' + escapeHtml(trip.meta.allAboardBufferMin) + ' min)</span>' : '') +
+      '<span class="badge badge-accent" id="weatherBadgeDay">Weer laden...</span>' +
+      '</div>' +
+      (holidayNotice ? '<div class="badge badge-warn" style="white-space:normal;padding:8px 10px;border-radius:8px;margin-bottom:10px;display:block;">' + escapeHtml(holidayNotice) + '</div>' : '') +
+      (day.summary ? '<p style="margin:6px 0;">' + escapeHtml(day.summary) + '</p>' : '') +
+      '<div class="plan-toggle">' +
+      '<button type="button" class="' + (plan === 'A' ? 'active' : '') + '" data-plan="A">Plan A</button>' +
+      '<button type="button" class="' + (plan === 'B' ? 'active' : '') + '" data-plan="B">Plan B (Weer)</button>' +
+      '</div>' +
+      slotsHtml +
+      '<div style="margin-top:14px;">' +
+      '<label for="dayNoteArea">Eigen dagnotitie (lokaal opgeslagen)</label>' +
+      '<textarea id="dayNoteArea" placeholder="Notities voor deze dag...">' + escapeHtml(us.notes[day.id] || '') + '</textarea>' +
+      '</div>' +
+      '</div>';
+
+    wrap.querySelectorAll('.plan-toggle button').forEach(b => {
+      b.addEventListener('click', async () => {
+        us.planChoice[day.id] = b.dataset.plan;
+        await saveUserState(trip.id);
+        renderDayPlan();
+      });
+    });
+
+    wrap.querySelectorAll('.slot-check').forEach(chk => {
+      chk.addEventListener('change', async () => {
+        us.checkedSlots[chk.dataset.slotId] = chk.checked;
+        await saveUserState(trip.id);
+        renderDayPlan();
+      });
+    });
+
+    wrap.querySelectorAll('.btn-remove-slot').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const slotId = btn.dataset.slotId;
+        const pKey = btn.dataset.plan === 'B' ? 'planB' : 'planA';
+        if (Array.isArray(day[pKey])) {
+          day[pKey] = day[pKey].filter(item => item.id !== slotId);
+          await saveTrip(trip);
+          showToast('Tijdslot verwijderd');
+          renderDayPlan();
+        }
+      });
+    });
+
+    const noteEl = document.getElementById('dayNoteArea');
+    if (noteEl) {
+      noteEl.addEventListener('input', () => {
+        us.notes[day.id] = noteEl.value;
+        saveUserState(trip.id);
+      });
+    }
+
+    renderMapForActiveDayOnly();
+
+    fetchWeatherLabel(trip, day).then(label => {
+      const wb = document.getElementById('weatherBadgeDay');
+      if (wb) wb.textContent = label;
+    });
+  }
+
+  function renderExcursions() {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const listEl = document.getElementById('excursionsList');
+    const all = Array.isArray(trip.excursions) ? trip.excursions : [];
+    const filtered = all.filter(ex => {
+      const f = State.excursionFilter;
+      if (f === 'all') return true;
+      if (f === 'diy') return String(ex.type + ' ' + ex.verdict).toLowerCase().includes('zelfstandig');
+      if (f === 'planned') return String(ex.status).toLowerCase().includes('gepland');
+      if (f === 'cruise') return String(ex.type).toLowerCase().includes('rederij') || String(ex.type).toLowerCase().includes('tour');
+      return true;
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML = '<p class="muted">Geen excursies gevonden voor dit filter.</p>';
+      return;
+    }
+
+    const dayOptions = trip.days.map(d => '<option value="' + escapeHtml(d.id) + '">Dag ' + escapeHtml(d.dayNumber) + (d.date ? ' (' + escapeHtml(d.date) + ')' : '') + '</option>').join('');
+
+    listEl.innerHTML = filtered.map(ex => {
+      const diy = ex.diyGuide;
+      const diyHtml = diy ? (
+        '<details style="margin-top:8px;">' +
+        '<summary class="btn btn-sm" style="display:inline-flex;">Bekijk route &amp; stappen' + (ex.totalDistanceKm ? ' (' + escapeHtml(ex.totalDistanceKm) + ' km)' : '') + '</summary>' +
+        '<div class="diy-box">' +
+        (diy.startPoint ? '<p style="margin:0 0 6px 0;"><strong>Start:</strong> ' + escapeHtml(diy.startPoint.name) + ' · <strong>Eind:</strong> ' + escapeHtml((diy.endPoint || {}).name || '') + '</p>' : '') +
+        (Array.isArray(diy.steps) ? diy.steps.map(st =>
+          '<div class="diy-step"><strong>' + escapeHtml(st.step) + '. ' + escapeHtml(st.title) + '</strong> (' + escapeHtml(st.time || '') + ' · ' + escapeHtml(st.mode || '') + (st.distanceKm ? ' · ' + escapeHtml(st.distanceKm) + ' km' : '') + ')<br>' +
+          '<span class="muted">' + escapeHtml(st.highlights || '') + '</span></div>'
+        ).join('') : '') +
+        (diy.returnAdvice ? '<p style="margin:8px 0 0 0;"><strong>Terugreis:</strong> ' + escapeHtml(diy.returnAdvice) + '</p>' : '') +
+        (diy.planB ? '<p style="margin:4px 0 0 0;"><strong>Plan B:</strong> ' + escapeHtml(diy.planB) + '</p>' : '') +
+        '</div></details>'
+      ) : '';
+
+      return '<div class="card" style="box-shadow:none;margin-bottom:10px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">' +
+        '<div><h3>' + escapeHtml(ex.name) + '</h3>' +
+        '<span class="badge badge-accent">' + escapeHtml(ex.type) + '</span> ' +
+        (ex.estimatedCost ? '<span class="badge badge-ok">' + escapeHtml(ex.estimatedCost) + '</span> ' : '') +
+        (ex.totalDuration ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">' + escapeHtml(ex.totalDuration) + '</span>' : '') +
+        '</div>' +
+        '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
+        '<select class="link-day-select" data-exc-id="' + escapeHtml(ex.id) + '" style="width:auto;margin:0;min-height:34px;padding:4px 8px;">' + dayOptions + '</select>' +
+        '<button class="btn btn-primary btn-sm btn-link-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">+ Koppel aan Dag</button>' +
+        '</div></div>' +
+        (ex.note ? '<p class="muted" style="margin:8px 0 0 0;">' + escapeHtml(ex.note) + '</p>' : '') +
+        (ex.diy ? '<p style="margin:4px 0 0 0;font-size:0.86rem;"><strong>Zelfstandig:</strong> ' + escapeHtml(ex.diy) + '</p>' : '') +
+        diyHtml +
+        '</div>';
+    }).join('');
+
+    listEl.querySelectorAll('.btn-link-exc').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const excId = btn.dataset.excId;
+        const sel = listEl.querySelector('.link-day-select[data-exc-id="' + excId + '"]');
+        const day = trip.days.find(d => d.id === sel.value);
+        const ex = trip.excursions.find(e => e.id === excId);
+        if (!day || !ex) return;
+        day.planA = Array.isArray(day.planA) ? day.planA : [];
+        const slotId = deterministicId(day.id + '-exc', ex.name);
+        const alreadyExists = day.planA.some(item => item.id === slotId);
+        if (alreadyExists) {
+          showToast('"' + ex.name + '" staat al op Dag ' + day.dayNumber);
+        } else {
+          const coords = ex.diyGuide && ex.diyGuide.startPoint
+            ? [ex.diyGuide.startPoint.lat, ex.diyGuide.startPoint.lng]
+            : lookupCoords(ex.name, trip.meta.anchorCoords || null);
+          day.planA.push({
+            id: slotId,
+            time: '10:00',
+            title: ex.name,
+            description: ex.note || ex.diy || '',
+            location: ex.name,
+            lat: coords ? coords[0] : null,
+            lng: coords ? coords[1] : null,
+            mode: 'walk',
+            cost: ex.estimatedCost || ''
+          });
+          await saveTrip(trip);
+          showToast('"' + ex.name + '" gekoppeld aan Dag ' + day.dayNumber);
+        }
+        const us = getUserState(trip.id);
+        us.activeDayId = day.id;
+        await saveUserState(trip.id);
+        switchTab('dagplan');
+      });
+    });
+  }
+
+  function renderOverview() {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    let totalKm = 0;
+    const allPts = [];
+    trip.days.forEach(d => {
+      (d.planA || []).forEach(s => {
+        if (Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng))) allPts.push([Number(s.lat), Number(s.lng)]);
+      });
+    });
+    for (let i = 1; i < allPts.length; i++) {
+      totalKm += haversineKm(allPts[i - 1][0], allPts[i - 1][1], allPts[i][0], allPts[i][1]);
+    }
+    document.getElementById('overviewMeta').textContent =
+      (trip.meta.subtitle ? trip.meta.subtitle + ' · ' : '') +
+      trip.days.length + ' dagen · hemelsbrede route-som ~' + totalKm.toFixed(1) + ' km';
+
+    document.getElementById('overviewTableWrap').innerHTML =
+      '<table><thead><tr><th>Dag</th><th>Datum</th><th>Titel</th><th>Stops (Plan A)</th><th>Afstand / Kosten</th></tr></thead><tbody>' +
+      trip.days.map(d =>
+        '<tr><td><strong>Dag ' + escapeHtml(d.dayNumber) + '</strong></td>' +
+        '<td>' + escapeHtml(d.date || '—') + '</td>' +
+        '<td>' + escapeHtml(d.title) + '</td>' +
+        '<td>' + (d.planA || []).length + '</td>' +
+        '<td>' + escapeHtml(d.distance || '') + (d.cost ? ' · ' + escapeHtml(d.cost) : '') + '</td></tr>'
+      ).join('') + '</tbody></table>';
+  }
+
+  function renderPacking() {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const us = getUserState(trip.id);
+    const items = [...(trip.packingList || []), ...(us.customPacking || [])];
+    const done = items.filter(it => us.checkedPacking[it.id]).length;
+    const pct = items.length ? Math.round((done / items.length) * 100) : 0;
+
+    document.getElementById('packingCounter').textContent = done + ' / ' + items.length + ' (' + pct + '%)';
+    document.getElementById('packingProgressBar').style.width = pct + '%';
+
+    const byCat = {};
+    items.forEach(it => {
+      const c = it.category || 'Algemeen';
+      if (!byCat[c]) byCat[c] = [];
+      byCat[c].push(it);
+    });
+
+    const wrap = document.getElementById('packingListWrap');
+    wrap.innerHTML = Object.entries(byCat).map(([cat, list]) =>
+      '<h3 style="margin:12px 0 4px 0;">' + escapeHtml(cat) + '</h3>' +
+      list.map(it =>
+        '<label class="pack-item" style="font-weight:500;color:var(--text);">' +
+        '<input type="checkbox" class="pack-chk" data-pk-id="' + escapeHtml(it.id) + '"' + (us.checkedPacking[it.id] ? ' checked' : '') + '>' +
+        '<span>' + escapeHtml(it.text) + '</span></label>'
+      ).join('')
+    ).join('');
+
+    wrap.querySelectorAll('.pack-chk').forEach(chk => {
+      chk.addEventListener('change', async () => {
+        us.checkedPacking[chk.dataset.pkId] = chk.checked;
+        await saveUserState(trip.id);
+        renderPacking();
+      });
+    });
+  }
+
+  function switchTab(tabId) {
+    State.activeTab = tabId;
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabId));
+    document.querySelectorAll('.nav-btn, .bnav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+    if (tabId === 'dagplan') renderDayPlan();
+    if (tabId === 'kaart') renderMapForActiveDayOnly();
+    if (tabId === 'excursies') renderExcursions();
+    if (tabId === 'overzicht') renderOverview();
+    if (tabId === 'paklijst') renderPacking();
+  }
+
+  function renderAll() {
+    renderHeader();
+    switchTab(State.activeTab);
+  }
+
+  /* ---------------- Intake Wizard ---------------- */
+  function openIntake() {
+    State.intakeStep = 1;
+    State.intakeExcursions = [];
+    document.getElementById('intakeModal').classList.add('open');
+    updateIntakeUI();
+  }
+
+  function updateIntakeUI() {
+    const s = State.intakeStep;
+    document.getElementById('intakeStepLabel').textContent = 'Stap ' + s + ' van 3';
+    document.getElementById('intakeStep1').style.display = s === 1 ? 'block' : 'none';
+    document.getElementById('intakeStep2').style.display = s === 2 ? 'block' : 'none';
+    document.getElementById('intakeStep3').style.display = s === 3 ? 'block' : 'none';
+    document.getElementById('btnIntakePrev').style.visibility = s > 1 ? 'visible' : 'hidden';
+    document.getElementById('btnIntakeNext').style.display = s < 3 ? 'inline-flex' : 'none';
+    document.getElementById('btnIntakeSave').style.display = s === 3 ? 'inline-flex' : 'none';
+
+    const type = document.getElementById('inType').value;
+    document.getElementById('intakeCityFields').style.display = type === 'cruise' ? 'none' : 'block';
+    document.getElementById('intakeCruiseFields').style.display = type === 'city' ? 'none' : 'block';
+
+    if (s === 3) {
+      const days = Math.max(1, Math.min(30, Number(document.getElementById('inDays').value || 5)));
+      let opts = '<option value="">Nog niet inplannen</option>';
+      for (let i = 1; i <= days; i++) opts += '<option value="' + i + '">Dag ' + i + '</option>';
+      document.getElementById('inExcDay').innerHTML = opts;
+      renderIntakeExcList();
+    }
+  }
+
+  function renderIntakeExcList() {
+    const el = document.getElementById('intakeExcList');
+    if (!State.intakeExcursions.length) {
+      el.innerHTML = '<p class="muted">Nog geen excursies toegevoegd.</p>';
+      return;
+    }
+    el.innerHTML = State.intakeExcursions.map((ex, i) =>
+      '<div class="diy-step" style="display:flex;justify-content:space-between;align-items:center;">' +
+      '<span><strong>' + escapeHtml(ex.name) + '</strong> (' + escapeHtml(ex.type) + (ex.dayNumber ? ' · Dag ' + escapeHtml(ex.dayNumber) : '') + ')</span>' +
+      '<button class="btn btn-sm btn-danger" type="button" data-rm-idx="' + i + '">Verwijder</button></div>'
+    ).join('');
+    el.querySelectorAll('[data-rm-idx]').forEach(b => {
+      b.addEventListener('click', () => {
+        State.intakeExcursions.splice(Number(b.dataset.rmIdx), 1);
+        renderIntakeExcList();
+      });
+    });
+  }
+
+  /* ---------------- Import Handling (v2.4.9 true merge) ---------------- */
+  async function handleJsonImport(text) {
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch (e) {
+      showToast('Ongeldige JSON: ' + e.message);
+      return;
+    }
+    await createAutoBackup('Voor JSON-import');
+    const mode = document.getElementById('importMode').value;
+    const report = normalizeImportedTrip(parsed);
+    let added = 0;
+
+    for (const t of report.trips) {
+      const idx = State.trips.findIndex(x => x.id === t.id);
+      if (idx >= 0) {
+        if (mode === 'replace') State.trips[idx] = t;
+        else State.trips[idx] = mergeTripData(State.trips[idx], t);
+        await saveTrip(State.trips[idx]);
+      } else {
+        State.trips.push(t);
+        added++;
+        await saveTrip(t);
+      }
+      if (report.userStates && report.userStates[t.id]) {
+        State.userStates[t.id] = mode === 'replace'
+          ? report.userStates[t.id]
+          : mergeUserState(State.userStates[t.id], report.userStates[t.id]);
+        await idbPut('userState', State.userStates[t.id]);
+      }
+      State.activeTripId = t.id;
+    }
+
+    const box = document.getElementById('importReportBox');
+    box.style.display = 'block';
+    box.innerHTML = '<strong>Conversierapport (' + escapeHtml(mode) + '):</strong><br>' +
+      'Reizen: ' + report.trips.length + ' (' + added + ' nieuw) · ' +
+      'Excursies: ' + report.totalExcursions + ' (tripniveau: ' + report.tripLevelExcursions + ', genest in dagen: ' + report.dayNestedExcursions + ') · ' +
+      'Paklijst-items: ' + report.packingItems +
+      (report.warnings.length ? '<br><span style="color:#b03a2e;">Waarschuwingen: ' + escapeHtml(report.warnings.join(' | ')) + '</span>' : '');
+
+    showToast('Import voltooid: ' + report.totalExcursions + ' excursies geladen');
+    renderAll();
+  }
+
+  /* ---------------- Init & Events ---------------- */
+  async function init() {
+    await openDb();
+    let trips = await idbGetAll('tripData');
+    if (!trips.length) {
+      trips = DEFAULT_TRIPS;
+      for (const t of trips) await saveTrip(t);
+    }
+    State.trips = trips;
+    const states = await idbGetAll('userState');
+    states.forEach(s => { State.userStates[s.tripId] = s; });
+    State.activeTripId = State.trips[0].id;
+
+    const us = getUserState(State.activeTripId);
+    if (!us.onboardingDismissed) {
+      document.getElementById('onboardingBanner').style.display = 'flex';
+    }
+
+    // Bind events
+    document.getElementById('btnDismissOnboarding').addEventListener('click', async () => {
+      document.getElementById('onboardingBanner').style.display = 'none';
+      const cur = getUserState(State.activeTripId);
+      cur.onboardingDismissed = true;
+      await saveUserState(State.activeTripId);
+    });
+
+    document.getElementById('tripSelector').addEventListener('change', (e) => {
+      State.activeTripId = e.target.value;
+      renderAll();
+    });
+
+    document.querySelectorAll('.nav-btn, .bnav-btn').forEach(b => {
+      b.addEventListener('click', () => switchTab(b.dataset.tab));
+    });
+
+    document.getElementById('btnOpenOverviewManage').addEventListener('click', () => switchTab('overzicht'));
+
+    document.querySelectorAll('#excursionFilters .filter-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('#excursionFilters .filter-btn').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        State.excursionFilter = b.dataset.filter;
+        renderExcursions();
+      });
+    });
+
+    document.getElementById('addPackingForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const txt = document.getElementById('newPackText').value.trim();
+      const cat = document.getElementById('newPackCat').value;
+      if (!txt) return;
+      const trip = getActiveTrip();
+      const us2 = getUserState(trip.id);
+      us2.customPacking.push({ id: deterministicId('cpk', cat + '-' + txt, Date.now()), category: cat, text: txt });
+      await saveUserState(trip.id);
+      document.getElementById('newPackText').value = '';
+      renderPacking();
+    });
+
+    document.getElementById('btnNewTripHeader').addEventListener('click', openIntake);
+    document.getElementById('btnNewTripManage').addEventListener('click', openIntake);
+    document.getElementById('btnCloseIntake').addEventListener('click', () => document.getElementById('intakeModal').classList.remove('open'));
+    document.getElementById('btnIntakePrev').addEventListener('click', () => { State.intakeStep = Math.max(1, State.intakeStep - 1); updateIntakeUI(); });
+    document.getElementById('btnIntakeNext').addEventListener('click', () => { State.intakeStep = Math.min(3, State.intakeStep + 1); updateIntakeUI(); });
+    document.getElementById('inType').addEventListener('change', updateIntakeUI);
+
+    document.getElementById('btnAddIntakeExc').addEventListener('click', () => {
+      const name = document.getElementById('inExcName').value.trim();
+      if (!name) return;
+      State.intakeExcursions.push({
+        id: deterministicId('exc', name, Date.now()),
+        name,
+        type: document.getElementById('inExcType').value,
+        dayNumber: Number(document.getElementById('inExcDay').value) || null,
+        time: document.getElementById('inExcTime').value || '10:00',
+        totalDuration: document.getElementById('inExcDur').value.trim(),
+        estimatedCost: document.getElementById('inExcCost').value.trim(),
+        status: 'Gepland'
+      });
+      document.getElementById('inExcName').value = '';
+      renderIntakeExcList();
+    });
+
+    document.getElementById('btnIntakeSave').addEventListener('click', async () => {
+      const title = document.getElementById('inTitle').value.trim() || 'Nieuwe reis';
+      const type = document.getElementById('inType').value === 'cruise' ? 'cruise' : 'city';
+      const numDays = Math.max(1, Math.min(30, Number(document.getElementById('inDays').value || 5)));
+      const startStr = document.getElementById('inStart').value;
+      const anchor = type === 'cruise' ? (document.getElementById('inRegion').value || 'Cruise Terminal') : (document.getElementById('inAnchor').value || document.getElementById('inDest').value || 'Centrum');
+      const anchorCoords = lookupCoords(anchor, [36.7213, -4.4214]);
+      const tripId = deterministicId('trip', title, Date.now());
+      const days = [];
+      for (let i = 1; i <= numDays; i++) {
+        let dateStr = '';
+        if (startStr) {
+          const dt = new Date(startStr + 'T12:00:00');
+          dt.setDate(dt.getDate() + (i - 1));
+          dateStr = dt.toISOString().slice(0, 10);
+        }
+        days.push({ id: tripId + '-day-' + i, dayNumber: i, date: dateStr, title: 'Dag ' + i, planA: [], planB: [], planBText: 'Plan B: overdekt alternatief.' });
+      }
+      State.intakeExcursions.forEach(ex => {
+        if (ex.dayNumber && days[ex.dayNumber - 1]) {
+          const excCoords = lookupCoords(ex.name, anchorCoords);
+          days[ex.dayNumber - 1].planA.push({
+            id: deterministicId('slot', ex.name, ex.dayNumber),
+            time: ex.time || '10:00',
+            title: ex.name,
+            description: ex.type,
+            location: ex.name,
+            lat: excCoords ? excCoords[0] : null,
+            lng: excCoords ? excCoords[1] : null,
+            mode: 'walk',
+            cost: ex.estimatedCost || ''
+          });
+        }
+      });
+      const newTrip = {
+        schemaVersion: SCHEMA_VERSION,
+        id: tripId,
+        type,
+        meta: {
+          title,
+          subtitle: document.getElementById('inTravelers').value + ' · ' + document.getElementById('inBudget').value,
+          anchor,
+          anchorCoords,
+          weather: '',
+          allAboardBufferMin: Number(document.getElementById('inBuffer').value || 90)
+        },
+        days,
+        excursions: [...State.intakeExcursions],
+        packingList: [{ id: deterministicId('pk', 'id-kaart'), category: 'Documenten & Geld', text: 'Geldig paspoort / ID-kaart' }]
+      };
+      State.trips.push(newTrip);
+      await saveTrip(newTrip);
+      State.activeTripId = newTrip.id;
+      document.getElementById('intakeModal').classList.remove('open');
+      showToast('Nieuwe reis opgeslagen: ' + title);
+      renderAll();
+    });
+
+    document.getElementById('btnDuplicateTrip').addEventListener('click', async () => {
+      const cur = getActiveTrip();
+      if (!cur) return;
+      const copy = JSON.parse(JSON.stringify(cur));
+      copy.id = cur.id + '-copy-' + Date.now();
+      copy.meta.title = cur.meta.title + ' (Kopie)';
+      State.trips.push(copy);
+      await saveTrip(copy);
+      State.activeTripId = copy.id;
+      showToast('Reis gekopieerd');
+      renderAll();
+    });
+
+    document.getElementById('btnExportBackup').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ appVersion: APP_VERSION, schemaVersion: SCHEMA_VERSION, trips: State.trips, userStates: State.userStates }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'cst-planner-backup-v' + APP_VERSION + '.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('Backup gedownload');
+    });
+
+    document.getElementById('btnRestoreBackup').addEventListener('click', async () => {
+      const backups = await idbGetAll('backups');
+      if (!backups.length) return showToast('Geen backup gevonden.');
+      const last = backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      await idbClear('tripData');
+      await idbClear('userState');
+      State.trips = last.trips || [];
+      State.userStates = last.userStates || {};
+      for (const t of State.trips) await saveTrip(t);
+      for (const usVal of Object.values(State.userStates)) await idbPut('userState', usVal);
+      if (State.trips[0]) State.activeTripId = State.trips[0].id;
+      showToast('Backup hersteld: ' + last.label);
+      renderAll();
+    });
+
+    document.getElementById('importFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => handleJsonImport(reader.result);
+      reader.readAsText(file, 'UTF-8');
+    });
+
+    document.getElementById('btnImportPastedJson').addEventListener('click', () => {
+      const txt = document.getElementById('jsonPasteArea').value.trim();
+      if (txt) handleJsonImport(txt);
+    });
+
+    document.getElementById('btnZoomFitDesktop').addEventListener('click', renderMapForActiveDayOnly);
+    document.getElementById('btnZoomFitMobile').addEventListener('click', renderMapForActiveDayOnly);
+
+    window.addEventListener('online', () => {
+      renderHeader();
+      if (State.activeTab === 'dagplan') renderDayPlan();
+    });
+    window.addEventListener('offline', renderHeader);
+
+    renderAll();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
