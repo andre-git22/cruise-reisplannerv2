@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v2.4.11</title>
+  <title>Cruise &amp; Stedentrip Planner v2.4.14</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -573,7 +573,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v2.4.11</span>
+      <span class="badge badge-version" id="versionBadge">v2.4.14</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -597,7 +597,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.4.11</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.4.14</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -695,10 +695,12 @@
   <section id="tab-beheer" class="tab-panel">
     <div class="card">
       <h2>Beheer &amp; Sync</h2>
+      <p class="muted" id="backupStatusInfo" style="margin-top:0;">Backupstatus laden...</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
         <button class="btn btn-accent" id="btnNewTripManage" type="button">+ Nieuwe reis (Intake-wizard)</button>
         <button class="btn" id="btnOpenOverviewManage" type="button">Volledige Reis &amp; Totaalroute</button>
         <button class="btn" id="btnDuplicateTrip" type="button">Reis kopiëren</button>
+        <button class="btn btn-danger" id="btnDeleteTrip" type="button">Actieve reis verwijderen</button>
         <button class="btn btn-primary" id="btnExportBackup" type="button">Backup maken (Exporteer JSON)</button>
         <button class="btn" id="btnRestoreBackup" type="button">Laatste backup herstellen</button>
       </div>
@@ -794,6 +796,7 @@
       </div>
       <label for="inExcluded">Uitgesloten data (optioneel, bijv. 2027-04-03, 2027-06-27)</label>
       <input type="text" id="inExcluded" placeholder="JJJJ-MM-DD, gescheiden door komma">
+      <div id="intakeDateCheckBox" class="muted" style="margin-bottom:8px;"></div>
     </div>
 
     <div id="intakeStep2" style="display:none;">
@@ -910,8 +913,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.4.11';
-  const CACHE_VERSION = 'cst-planner-v2.4.11';
+  const APP_VERSION = '2.4.14';
+  const CACHE_VERSION = 'cst-planner-v2.4.14';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1319,7 +1322,7 @@
     showToast._t = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
-  /* ---------------- Merge Helpers (v2.4.11) ---------------- */
+  /* ---------------- Merge Helpers (v2.4.14) ---------------- */
   function mergeArrayById(existingArr, incomingArr) {
     const map = new Map();
     (Array.isArray(existingArr) ? existingArr : []).forEach(item => {
@@ -1374,7 +1377,7 @@
     });
   }
 
-  /* ---------------- Import Adapter (v2.4.11) ---------------- */
+  /* ---------------- Import Adapter (v2.4.14) ---------------- */
   function normalizeImportedTrip(rawInput) {
     let source = rawInput;
     let incomingUserStates = {};
@@ -1769,9 +1772,26 @@
       '<button type="button" class="' + (plan === 'B' ? 'active' : '') + '" data-plan="B">Plan B (Weer)</button>' +
       '</div>' +
       slotsHtml +
+      '<details style="margin-top:12px;">' +
+      '<summary class="btn btn-sm" style="display:inline-flex;">+ Stop toevoegen aan Plan ' + escapeHtml(plan) + '</summary>' +
+      '<form id="quickAddSlotForm" class="diy-box" style="margin-top:8px;">' +
+      '<div class="form-grid">' +
+      '<div><label for="qSlotTime">Tijd</label><input type="text" id="qSlotTime" placeholder="bijv. 14:30"></div>' +
+      '<div><label for="qSlotTitle">Titel / Activiteit</label><input type="text" id="qSlotTitle" required placeholder="bijv. Bodega El Pimpi"></div>' +
+      '<div><label for="qSlotLoc">Locatie (voor kaart / Apple Kaarten)</label><input type="text" id="qSlotLoc" placeholder="bijv. El Pimpi, Málaga"></div>' +
+      '<div><label for="qSlotCost">Kosten (optioneel)</label><input type="text" id="qSlotCost" placeholder="bijv. €12 p.p."></div>' +
+      '</div>' +
+      '<label for="qSlotDesc">Toelichting (optioneel)</label>' +
+      '<input type="text" id="qSlotDesc" placeholder="Korte notitie of route-info">' +
+      '<button class="btn btn-primary btn-sm" type="submit">Opslaan in Plan ' + escapeHtml(plan) + '</button>' +
+      '</form></details>' +
       '<div style="margin-top:14px;">' +
       '<label for="dayNoteArea">Eigen dagnotitie (lokaal opgeslagen)</label>' +
       '<textarea id="dayNoteArea" placeholder="Notities voor deze dag...">' + escapeHtml(us.notes[day.id] || '') + '</textarea>' +
+      '</div>' +
+      '<div style="display:flex;justify-content:space-between;gap:8px;margin-top:12px;flex-wrap:wrap;">' +
+      '<button class="btn btn-sm" id="btnPrevDay" type="button">← Vorige dag</button>' +
+      '<button class="btn btn-sm" id="btnNextDay" type="button">Volgende dag →</button>' +
       '</div>' +
       '</div>';
 
@@ -1796,13 +1816,73 @@
         const slotId = btn.dataset.slotId;
         const pKey = btn.dataset.plan === 'B' ? 'planB' : 'planA';
         if (Array.isArray(day[pKey])) {
+          const removedItem = day[pKey].find(item => item.id === slotId);
           day[pKey] = day[pKey].filter(item => item.id !== slotId);
           await saveTrip(trip);
-          showToast('Tijdslot verwijderd');
+          const wasExc = removedItem && (
+            removedItem.excursionId ||
+            String(slotId).includes('-exc-') ||
+            (Array.isArray(trip.excursions) && trip.excursions.some(e => String(e.name || '').trim().toLowerCase() === String(removedItem.title || '').trim().toLowerCase()))
+          );
+          showToast(wasExc ? 'Excursie uit dag gehaald — weer beschikbaar in Excursies' : 'Tijdslot verwijderd');
           renderDayPlan();
         }
       });
     });
+
+    const qForm = document.getElementById('quickAddSlotForm');
+    if (qForm) {
+      qForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const titleVal = document.getElementById('qSlotTitle').value.trim();
+        if (!titleVal) return;
+        const timeVal = document.getElementById('qSlotTime').value.trim();
+        const locVal = document.getElementById('qSlotLoc').value.trim() || titleVal;
+        const costVal = document.getElementById('qSlotCost').value.trim();
+        const descVal = document.getElementById('qSlotDesc').value.trim();
+        const coords = lookupCoords(locVal + ' ' + titleVal, null);
+        const targetArrKey = plan === 'B' ? 'planB' : 'planA';
+        day[targetArrKey] = Array.isArray(day[targetArrKey]) ? day[targetArrKey] : [];
+        day[targetArrKey].push({
+          id: deterministicId(day.id + '-' + plan.toLowerCase(), titleVal, Date.now()),
+          time: timeVal,
+          title: titleVal,
+          description: descVal,
+          location: locVal,
+          lat: coords ? coords[0] : null,
+          lng: coords ? coords[1] : null,
+          mode: 'walk',
+          cost: costVal
+        });
+        await saveTrip(trip);
+        showToast('"' + titleVal + '" toegevoegd aan Plan ' + plan);
+        renderDayPlan();
+      });
+    }
+
+    const dayIdx = trip.days.findIndex(d => d.id === day.id);
+    const prevBtn = document.getElementById('btnPrevDay');
+    const nextBtn = document.getElementById('btnNextDay');
+    if (prevBtn) {
+      prevBtn.disabled = dayIdx <= 0;
+      prevBtn.addEventListener('click', async () => {
+        if (dayIdx > 0) {
+          us.activeDayId = trip.days[dayIdx - 1].id;
+          await saveUserState(trip.id);
+          renderDayPlan();
+        }
+      });
+    }
+    if (nextBtn) {
+      nextBtn.disabled = dayIdx < 0 || dayIdx >= trip.days.length - 1;
+      nextBtn.addEventListener('click', async () => {
+        if (dayIdx >= 0 && dayIdx < trip.days.length - 1) {
+          us.activeDayId = trip.days[dayIdx + 1].id;
+          await saveUserState(trip.id);
+          renderDayPlan();
+        }
+      });
+    }
 
     const noteEl = document.getElementById('dayNoteArea');
     if (noteEl) {
@@ -1820,12 +1900,26 @@
     });
   }
 
+  function isExcursionLinkedToAnyDay(trip, ex) {
+    if (!trip || !Array.isArray(trip.days) || !ex) return false;
+    return trip.days.some(d => {
+      const expectedSlotId = deterministicId(d.id + '-exc', ex.name);
+      const checkArr = (arr) => Array.isArray(arr) && arr.some(s =>
+        s.id === expectedSlotId ||
+        (s.excursionId && s.excursionId === ex.id) ||
+        String(s.title || '').trim().toLowerCase() === String(ex.name || '').trim().toLowerCase()
+      );
+      return checkArr(d.planA) || checkArr(d.planB);
+    });
+  }
+
   function renderExcursions() {
     const trip = getActiveTrip();
     if (!trip) return;
     const listEl = document.getElementById('excursionsList');
     const all = Array.isArray(trip.excursions) ? trip.excursions : [];
-    const filtered = all.filter(ex => {
+    const available = all.filter(ex => !isExcursionLinkedToAnyDay(trip, ex));
+    const filtered = available.filter(ex => {
       const f = State.excursionFilter;
       if (f === 'all') return true;
       if (f === 'diy') return String(ex.type + ' ' + ex.verdict).toLowerCase().includes('zelfstandig');
@@ -1835,7 +1929,7 @@
     });
 
     if (!filtered.length) {
-      listEl.innerHTML = '<p class="muted">Geen excursies gevonden voor dit filter.</p>';
+      listEl.innerHTML = '<p class="muted">' + (all.length && !available.length ? 'Alle beschikbare excursies zijn al aan een dag gekoppeld. Verwijder een excursie uit een dagplan om hem hier weer terug te zien.' : 'Geen excursies gevonden voor dit filter.') + '</p>';
       return;
     }
 
@@ -1892,6 +1986,7 @@
             : lookupCoords(ex.name, null);
           day.planA.push({
             id: slotId,
+            excursionId: ex.id,
             time: '10:00',
             title: ex.name,
             description: ex.note || ex.diy || '',
@@ -1910,6 +2005,21 @@
         switchTab('dagplan');
       });
     });
+
+    const linkedList = all.filter(ex => isExcursionLinkedToAnyDay(trip, ex));
+    if (linkedList.length) {
+      const linkedHtml = '<details style="margin-top:14px;"><summary class="btn btn-sm" style="display:inline-flex;">Reeds gekoppelde excursies (' + linkedList.length + ')</summary><div class="diy-box">' +
+        linkedList.map(ex => {
+          const matchedDays = trip.days.filter(d => {
+            const expId = deterministicId(d.id + '-exc', ex.name);
+            const hasIn = (arr) => Array.isArray(arr) && arr.some(s => s.id === expId || s.excursionId === ex.id || String(s.title || '').trim().toLowerCase() === String(ex.name || '').trim().toLowerCase());
+            return hasIn(d.planA) || hasIn(d.planB);
+          }).map(d => 'Dag ' + d.dayNumber).join(', ');
+          return '<div class="diy-step"><strong>' + escapeHtml(ex.name) + '</strong> <span class="muted">→ gekoppeld aan ' + escapeHtml(matchedDays || 'dagplan') + '</span></div>';
+        }).join('') +
+        '</div></details>';
+      listEl.insertAdjacentHTML('beforeend', linkedHtml);
+    }
   }
 
   function renderOverview() {
@@ -1944,6 +2054,7 @@
     const trip = getActiveTrip();
     if (!trip) return;
     const us = getUserState(trip.id);
+    const customIds = new Set((us.customPacking || []).map(c => c.id));
     const items = [...(trip.packingList || []), ...(us.customPacking || [])];
     const done = items.filter(it => us.checkedPacking[it.id]).length;
     const pct = items.length ? Math.round((done / items.length) * 100) : 0;
@@ -1961,12 +2072,27 @@
     const wrap = document.getElementById('packingListWrap');
     wrap.innerHTML = Object.entries(byCat).map(([cat, list]) =>
       '<h3 style="margin:12px 0 4px 0;">' + escapeHtml(cat) + '</h3>' +
-      list.map(it =>
-        '<label class="pack-item" style="font-weight:500;color:var(--text);">' +
-        '<input type="checkbox" class="pack-chk" data-pk-id="' + escapeHtml(it.id) + '"' + (us.checkedPacking[it.id] ? ' checked' : '') + '>' +
-        '<span>' + escapeHtml(it.text) + '</span></label>'
-      ).join('')
+      list.map(it => {
+        const isCustom = customIds.has(it.id);
+        return '<div class="pack-item" style="justify-content:space-between;">' +
+          '<label style="display:flex;align-items:center;gap:10px;margin:0;font-weight:500;color:var(--text);flex:1;">' +
+          '<input type="checkbox" class="pack-chk" data-pk-id="' + escapeHtml(it.id) + '"' + (us.checkedPacking[it.id] ? ' checked' : '') + '>' +
+          '<span>' + escapeHtml(it.text) + '</span></label>' +
+          (isCustom ? '<button class="btn btn-sm btn-danger btn-del-custom-pk" data-pk-id="' + escapeHtml(it.id) + '" type="button">Verwijder</button>' : '') +
+          '</div>';
+      }).join('')
     ).join('');
+
+    wrap.querySelectorAll('.btn-del-custom-pk').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const pkId = btn.dataset.pkId;
+        us.customPacking = (us.customPacking || []).filter(item => item.id !== pkId);
+        delete us.checkedPacking[pkId];
+        await saveUserState(trip.id);
+        showToast('Eigen paklijst-item verwijderd');
+        renderPacking();
+      });
+    });
 
     wrap.querySelectorAll('.pack-chk').forEach(chk => {
       chk.addEventListener('change', async () => {
@@ -1982,15 +2108,67 @@
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabId));
     document.querySelectorAll('.nav-btn, .bnav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
     if (tabId === 'dagplan') renderDayPlan();
-    if (tabId === 'kaart') renderMapForActiveDayOnly();
+    if (tabId === 'kaart') {
+      const t = getActiveTrip();
+      const u = t ? getUserState(t.id) : null;
+      const d = t && u ? (t.days.find(x => x.id === u.activeDayId) || t.days[0]) : null;
+      const p = d && u ? (u.planChoice[d.id] || 'A') : 'A';
+      const pillM = document.getElementById('mapStatusPillMobile');
+      if (pillM && d) pillM.textContent = 'Dag ' + d.dayNumber + ' · Plan ' + p;
+      renderMapForActiveDayOnly();
+    }
     if (tabId === 'excursies') renderExcursions();
     if (tabId === 'overzicht') renderOverview();
     if (tabId === 'paklijst') renderPacking();
   }
 
+  async function updateBackupStatusUI() {
+    const el = document.getElementById('backupStatusInfo');
+    if (!el) return;
+    const backups = await idbGetAll('backups');
+    if (!backups.length) {
+      el.textContent = 'Nog geen lokale backup opgeslagen (automatische backup volgt bij import/verwijderen).';
+      return;
+    }
+    const last = backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    const dt = new Date(last.createdAt);
+    const fmt = isNaN(dt.getTime()) ? last.createdAt : dt.toLocaleString('nl-NL');
+    el.textContent = 'Laatste backup: ' + fmt + ' · ' + (last.label || 'Backup') + ' (' + backups.length + ' totaal)';
+  }
+
+  function refreshIntakeDateCheck() {
+    const box = document.getElementById('intakeDateCheckBox');
+    if (!box) return;
+    const startStr = document.getElementById('inStart').value;
+    const days = Math.max(1, Math.min(30, Number(document.getElementById('inDays').value || 5)));
+    const rawEx = document.getElementById('inExcluded').value.split(',').map(s => s.trim()).filter(Boolean);
+    if (!startStr && !rawEx.length) {
+      box.textContent = '';
+      return;
+    }
+    const notes = [];
+    if (startStr) {
+      const base = new Date(startStr + 'T12:00:00');
+      if (!isNaN(base.getTime())) {
+        for (let i = 0; i < days; i++) {
+          const cur = new Date(base);
+          cur.setDate(base.getDate() + i);
+          const iso = cur.toISOString().slice(0, 10);
+          if (rawEx.includes(iso)) {
+            notes.push('Dag ' + (i + 1) + ' (' + iso + ') valt op een uitgesloten datum.');
+          }
+          const hol = getHolidayNotice(iso);
+          if (hol) notes.push('Dag ' + (i + 1) + ' (' + iso + '): ' + hol);
+        }
+      }
+    }
+    box.innerHTML = notes.length ? '<span style="color:#7a5200;">' + escapeHtml(notes.join(' · ')) + '</span>' : '<span style="color:#145a32;">Geen conflicten met uitgesloten data of feestdagen gevonden.</span>';
+  }
+
   function renderAll() {
     renderHeader();
     switchTab(State.activeTab);
+    updateBackupStatusUI();
   }
 
   /* ---------------- Intake Wizard ---------------- */
@@ -2030,11 +2208,14 @@
       el.innerHTML = '<p class="muted">Nog geen excursies toegevoegd.</p>';
       return;
     }
-    el.innerHTML = State.intakeExcursions.map((ex, i) =>
-      '<div class="diy-step" style="display:flex;justify-content:space-between;align-items:center;">' +
-      '<span><strong>' + escapeHtml(ex.name) + '</strong> (' + escapeHtml(ex.type) + (ex.dayNumber ? ' · Dag ' + escapeHtml(ex.dayNumber) : '') + ')</span>' +
-      '<button class="btn btn-sm btn-danger" type="button" data-rm-idx="' + i + '">Verwijder</button></div>'
-    ).join('');
+    el.innerHTML = State.intakeExcursions.map((ex, i) => {
+      const badge = ex.dayNumber
+        ? '<span class="badge badge-ok">Gepland op Dag ' + escapeHtml(ex.dayNumber) + '</span>'
+        : '<span class="badge badge-warn">Nog niet ingepland</span>';
+      return '<div class="diy-step" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+        '<span><strong>' + escapeHtml(ex.name) + '</strong> (' + escapeHtml(ex.type) + ') ' + badge + '</span>' +
+        '<button class="btn btn-sm btn-danger" type="button" data-rm-idx="' + i + '">Verwijder</button></div>';
+    }).join('');
     el.querySelectorAll('[data-rm-idx]').forEach(b => {
       b.addEventListener('click', () => {
         State.intakeExcursions.splice(Number(b.dataset.rmIdx), 1);
@@ -2043,7 +2224,7 @@
     });
   }
 
-  /* ---------------- Import Handling (v2.4.11 true merge) ---------------- */
+  /* ---------------- Import Handling (v2.4.14 true merge) ---------------- */
   async function handleJsonImport(text) {
     let parsed;
     try {
@@ -2073,13 +2254,18 @@
           ? report.userStates[t.id]
           : mergeUserState(State.userStates[t.id], report.userStates[t.id]);
         await idbPut('userState', State.userStates[t.id]);
+      } else if (mode === 'replace' && State.userStates[t.id]) {
+        State.userStates[t.id].tripId = t.id;
+        State.userStates[t.id].updatedAt = new Date().toISOString();
+        await idbPut('userState', State.userStates[t.id]);
       }
       State.activeTripId = t.id;
     }
 
+    const isFullBackupJson = Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Array.isArray(parsed.trips));
     const box = document.getElementById('importReportBox');
     box.style.display = 'block';
-    box.innerHTML = '<strong>Conversierapport (' + escapeHtml(mode) + '):</strong><br>' +
+    box.innerHTML = '<strong>Conversierapport (' + escapeHtml(mode) + (isFullBackupJson ? ' · Volledige backup-JSON' : ' · Reis-JSON') + '):</strong><br>' +
       'Reizen: ' + report.trips.length + ' (' + added + ' nieuw) · ' +
       'Excursies: ' + report.totalExcursions + ' (tripniveau: ' + report.tripLevelExcursions + ', genest in dagen: ' + report.dayNestedExcursions + ') · ' +
       'Paklijst-items: ' + report.packingItems +
@@ -2230,14 +2416,50 @@
       renderAll();
     });
 
+    document.getElementById('inStart').addEventListener('change', refreshIntakeDateCheck);
+    document.getElementById('inDays').addEventListener('input', refreshIntakeDateCheck);
+    document.getElementById('inExcluded').addEventListener('input', refreshIntakeDateCheck);
+
+    document.getElementById('btnDeleteTrip').addEventListener('click', async () => {
+      if (State.trips.length <= 1) {
+        return showToast('Laatste resterende reis kan niet worden verwijderd.');
+      }
+      const cur = getActiveTrip();
+      if (!cur) return;
+      await createAutoBackup('Voor verwijderen reis: ' + cur.meta.title);
+      State.trips = State.trips.filter(t => t.id !== cur.id);
+      delete State.userStates[cur.id];
+      if (dbInstance) {
+        await new Promise((resolve) => {
+          const tx = dbInstance.transaction(['tripData', 'userState'], 'readwrite');
+          tx.objectStore('tripData').delete(cur.id);
+          tx.objectStore('userState').delete(cur.id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      } else {
+        delete MemoryStore.tripData[cur.id];
+        delete MemoryStore.userState[cur.id];
+      }
+      State.activeTripId = State.trips[0].id;
+      showToast('Reis verwijderd (backup opgeslagen)');
+      renderAll();
+    });
+
     document.getElementById('btnDuplicateTrip').addEventListener('click', async () => {
       const cur = getActiveTrip();
       if (!cur) return;
       const copy = JSON.parse(JSON.stringify(cur));
       copy.id = cur.id + '-copy-' + Date.now();
       copy.meta.title = cur.meta.title + ' (Kopie)';
+      const srcUs = getUserState(cur.id);
+      const copyUs = JSON.parse(JSON.stringify(srcUs));
+      copyUs.tripId = copy.id;
+      copyUs.updatedAt = new Date().toISOString();
+      State.userStates[copy.id] = copyUs;
       State.trips.push(copy);
       await saveTrip(copy);
+      await idbPut('userState', copyUs);
       State.activeTripId = copy.id;
       showToast('Reis gekopieerd');
       renderAll();
