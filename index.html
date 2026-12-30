@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v2.4.16</title>
+  <title>Cruise &amp; Stedentrip Planner v2.5.0</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -597,7 +597,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v2.4.16</span>
+      <span class="badge badge-version" id="versionBadge">v2.5.0</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -621,7 +621,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.4.16</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.5.0</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -759,6 +759,7 @@
     <div class="card">
       <h2>Beheer &amp; Sync</h2>
       <p class="muted" id="backupStatusInfo" style="margin-top:0;">Backupstatus laden...</p>
+      <div id="backupListBox" class="diy-box" style="margin:8px 0 10px 0;display:none;"></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
         <button class="btn btn-accent" id="btnNewTripManage" type="button">+ Nieuwe reis (Intake-wizard)</button>
         <button class="btn" id="btnOpenOverviewManage" type="button">Volledige Reis &amp; Totaalroute</button>
@@ -976,8 +977,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.4.16';
-  const CACHE_VERSION = 'cst-planner-v2.4.16';
+  const APP_VERSION = '2.5.0';
+  const CACHE_VERSION = 'cst-planner-v2.5.0';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1051,6 +1052,41 @@
     if (val === null || val === undefined || val === '') return null;
     const n = Number(val);
     return Number.isFinite(n) ? n : null;
+  }
+
+  function parseCoordsPair(raw) {
+    if (!raw) return null;
+    const parts = String(raw).split(/[,;\s]+/).map(s => s.trim()).filter(Boolean);
+    if (parts.length < 2) return null;
+    const lat = parseValidCoord(parts[0]);
+    const lng = parseValidCoord(parts[1]);
+    if (lat === null || lng === null) return null;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+    return [lat, lng];
+  }
+
+  function parseTimeToMinutes(timeStr) {
+    if (!timeStr) return null;
+    const m = String(timeStr).match(/(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    const hh = Number(m[1]), mm = Number(m[2]);
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+    return hh * 60 + mm;
+  }
+
+  function parseEuroEstimate(costStr) {
+    if (!costStr) return 0;
+    const s = String(costStr).toLowerCase();
+    if (s.includes('gratis') || s.includes('inclusief')) return 0;
+    const matches = s.replace(/,/g, '.').match(/\d+(\.\d+)?/g);
+    if (!matches || !matches.length) return 0;
+    // If a range like "10-35", take the midpoint for indicative estimate
+    const nums = matches.map(Number).filter(n => Number.isFinite(n));
+    if (!nums.length) return 0;
+    if (nums.length >= 2 && (s.includes('-') || s.includes('–'))) {
+      return (nums[0] + nums[1]) / 2;
+    }
+    return nums[0];
   }
 
   function lookupCoords(locationStr, fallback) {
@@ -1396,7 +1432,7 @@
     showToast._t = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
-  /* ---------------- Merge Helpers (v2.4.16) ---------------- */
+  /* ---------------- Merge Helpers (v2.5.0) ---------------- */
   function mergeArrayById(existingArr, incomingArr) {
     const map = new Map();
     (Array.isArray(existingArr) ? existingArr : []).forEach(item => {
@@ -1451,7 +1487,7 @@
     });
   }
 
-  /* ---------------- Import Adapter (v2.4.16) ---------------- */
+  /* ---------------- Import Adapter (v2.5.0) ---------------- */
   function normalizeImportedTrip(rawInput) {
     let source = rawInput;
     let incomingUserStates = {};
@@ -1699,9 +1735,9 @@
     const lngs = valid.map(p => Number(p.lng));
     const minLat = Math.min(...lats), maxLat = Math.max(...lats);
     const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-    const padLat = Math.max((maxLat - minLat) * 0.24, 0.008);
-    const padLng = Math.max((maxLng - minLng) * 0.24, 0.008);
-    const padX = 44, padY = 38;
+    const padLat = Math.max((maxLat - minLat) * 0.28, 0.01);
+    const padLng = Math.max((maxLng - minLng) * 0.28, 0.01);
+    const padX = 62, padY = 46;
 
     const project = (lat, lng) => {
       const spanLng = Math.max((maxLng + padLng) - (minLng - padLng), 0.0001);
@@ -1735,7 +1771,7 @@
         '</g>';
     }).join('');
 
-    container.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Offline routekaart">' +
+    container.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Offline routekaart">' +
       '<rect x="-200" y="-200" width="' + (w + 400) + '" height="' + (h + 400) + '" fill="#eef4f7"/>' +
       gridSvg +
       (coords.length > 1 ? '<polyline points="' + poly + '" fill="none" stroke="#0f3d5e" stroke-width="2.5" stroke-dasharray="6,5"/>' : '') +
@@ -1861,6 +1897,21 @@
     const plan = us.planChoice[day.id] || 'A';
     const slots = plan === 'B' ? (Array.isArray(day.planB) ? day.planB : []) : (Array.isArray(day.planA) ? day.planA : []);
     const holidayNotice = getHolidayNotice(day.date);
+    let allAboardWarn = null;
+    if (day.allAboard && slots.length) {
+      const aaMin = parseTimeToMinutes(day.allAboard);
+      const buf = Number(trip.meta.allAboardBufferMin || 90);
+      if (aaMin !== null) {
+        const latestMin = slots.reduce((mx, sl) => {
+          const tm = parseTimeToMinutes(sl.time);
+          return (tm !== null && tm > mx) ? tm : mx;
+        }, -1);
+        if (latestMin >= 0 && latestMin > (aaMin - buf)) {
+          allAboardWarn = 'Let op: laatste stop (' + slots.find(sl => parseTimeToMinutes(sl.time) === latestMin).time + ') ligt binnen de all-aboard buffer van ' + buf + ' min voor ' + day.allAboard + '!';
+        }
+      }
+    }
+    const dayCostEst = slots.reduce((sum, sl) => sum + parseEuroEstimate(sl.cost), 0);
 
     let slotsHtml = '';
     if (plan === 'B' && !slots.length && day.planBText) {
@@ -1882,6 +1933,8 @@
           (s.description ? '<p class="muted" style="margin:4px 0;">' + escapeHtml(s.description) + '</p>' : '') +
           '<div class="slot-actions">' +
           (mapsUrl ? '<a class="btn btn-sm" href="' + escapeHtml(mapsUrl) + '" target="_blank" rel="noopener">Apple Kaarten</a>' : '') +
+          '<button class="btn btn-sm btn-move-slot" data-slot-id="' + escapeHtml(s.id) + '" data-dir="up" data-plan="' + escapeHtml(plan) + '" type="button" title="Omhoog">↑</button>' +
+          '<button class="btn btn-sm btn-move-slot" data-slot-id="' + escapeHtml(s.id) + '" data-dir="down" data-plan="' + escapeHtml(plan) + '" type="button" title="Omlaag">↓</button>' +
           '<button class="btn btn-sm btn-danger btn-remove-slot" data-slot-id="' + escapeHtml(s.id) + '" data-plan="' + escapeHtml(plan) + '" type="button">Verwijder</button>' +
           '</div>' +
           '</div>';
@@ -1896,6 +1949,9 @@
       (day.allAboard ? '<span class="badge badge-warn">All-aboard: ' + escapeHtml(day.allAboard) + ' (buffer ' + escapeHtml(trip.meta.allAboardBufferMin) + ' min)</span>' : '') +
       '<span class="badge badge-accent" id="weatherBadgeDay">Weer laden...</span>' +
       '</div>' +
+      (dayCostEst > 0 ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;margin-bottom:8px;">Dagindicatie: ~€' + dayCostEst.toFixed(0) + ' p.p.</span> ' : '') +
+      (trip.meta.timezoneOffset ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;margin-bottom:8px;">Tijdzone: UTC' + escapeHtml(trip.meta.timezoneOffset) + '</span>' : '') +
+      (allAboardWarn ? '<div class="badge badge-warn" style="white-space:normal;padding:8px 10px;border-radius:8px;margin-bottom:10px;display:block;border-color:#b03a2e;color:#78281f;background:#fdedec;">' + escapeHtml(allAboardWarn) + '</div>' : '') +
       (holidayNotice ? '<div class="badge badge-warn" style="white-space:normal;padding:8px 10px;border-radius:8px;margin-bottom:10px;display:block;">' + escapeHtml(holidayNotice) + '</div>' : '') +
       (day.summary ? '<p style="margin:6px 0;">' + escapeHtml(day.summary) + '</p>' : '') +
       '<div class="plan-toggle">' +
@@ -1911,6 +1967,7 @@
       '<div><label for="qSlotTitle">Titel / Activiteit</label><input type="text" id="qSlotTitle" required placeholder="bijv. Bodega El Pimpi"></div>' +
       '<div><label for="qSlotLoc">Locatie (voor kaart / Apple Kaarten)</label><input type="text" id="qSlotLoc" placeholder="bijv. El Pimpi, Málaga"></div>' +
       '<div><label for="qSlotCost">Kosten (optioneel)</label><input type="text" id="qSlotCost" placeholder="bijv. €12 p.p."></div>' +
+      '<div><label for="qSlotCoords">Coördinaten lat, lng (optioneel)</label><input type="text" id="qSlotCoords" placeholder="bijv. 36.7217, -4.4179"></div>' +
       '</div>' +
       '<label for="qSlotDesc">Toelichting (optioneel)</label>' +
       '<input type="text" id="qSlotDesc" placeholder="Korte notitie of route-info">' +
@@ -1938,6 +1995,24 @@
       chk.addEventListener('change', async () => {
         us.checkedSlots[chk.dataset.slotId] = chk.checked;
         await saveUserState(trip.id);
+        renderDayPlan();
+      });
+    });
+
+    wrap.querySelectorAll('.btn-move-slot').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const slotId = btn.dataset.slotId;
+        const dir = btn.dataset.dir;
+        const pKey = btn.dataset.plan === 'B' ? 'planB' : 'planA';
+        const arr = Array.isArray(day[pKey]) ? day[pKey] : [];
+        const idx = arr.findIndex(item => item.id === slotId);
+        if (idx < 0) return;
+        const target = dir === 'up' ? idx - 1 : idx + 1;
+        if (target < 0 || target >= arr.length) return;
+        const tmp = arr[idx];
+        arr[idx] = arr[target];
+        arr[target] = tmp;
+        await saveTrip(trip);
         renderDayPlan();
       });
     });
@@ -1971,7 +2046,8 @@
         const locVal = document.getElementById('qSlotLoc').value.trim() || titleVal;
         const costVal = document.getElementById('qSlotCost').value.trim();
         const descVal = document.getElementById('qSlotDesc').value.trim();
-        const coords = lookupCoords(locVal + ' ' + titleVal, null);
+        const rawCoords = document.getElementById('qSlotCoords') ? document.getElementById('qSlotCoords').value.trim() : '';
+        const coords = parseCoordsPair(rawCoords) || lookupCoords(locVal + ' ' + titleVal, null);
         const targetArrKey = plan === 'B' ? 'planB' : 'planA';
         day[targetArrKey] = Array.isArray(day[targetArrKey]) ? day[targetArrKey] : [];
         day[targetArrKey].push({
@@ -2219,9 +2295,14 @@
     for (let i = 1; i < allPts.length; i++) {
       totalKm += haversineKm(allPts[i - 1][0], allPts[i - 1][1], allPts[i][0], allPts[i][1]);
     }
+    let totalCostEst = 0;
+    trip.days.forEach(d => {
+      (d.planA || []).forEach(s => { totalCostEst += parseEuroEstimate(s.cost); });
+    });
     document.getElementById('overviewMeta').textContent =
       (trip.meta.subtitle ? trip.meta.subtitle + ' · ' : '') +
-      trip.days.length + ' dagen · hemelsbrede route-som ~' + totalKm.toFixed(1) + ' km';
+      trip.days.length + ' dagen · hemelsbrede route-som ~' + totalKm.toFixed(1) + ' km' +
+      (totalCostEst > 0 ? ' · geschat budget Plan A: ~€' + totalCostEst.toFixed(0) + ' p.p.' : '');
 
     document.getElementById('overviewTableWrap').innerHTML =
       '<table><thead><tr><th>Dag</th><th>Datum</th><th>Titel</th><th>Stops (Plan A)</th><th>Afstand / Kosten</th></tr></thead><tbody>' +
@@ -2318,6 +2399,19 @@
     const dt = new Date(last.createdAt);
     const fmt = isNaN(dt.getTime()) ? last.createdAt : dt.toLocaleString('nl-NL');
     el.textContent = 'Laatste backup: ' + fmt + ' · ' + (last.label || 'Backup') + ' (' + backups.length + ' totaal)';
+    const listBox = document.getElementById('backupListBox');
+    if (listBox) {
+      const recent = backups.slice(0, 5);
+      listBox.style.display = 'block';
+      listBox.innerHTML = '<strong>Recente herstelpunten (max. 5):</strong>' +
+        recent.map(b => {
+          const bdt = new Date(b.createdAt);
+          const bfmt = isNaN(bdt.getTime()) ? b.createdAt : bdt.toLocaleString('nl-NL');
+          return '<div class="diy-step" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            '<span>' + escapeHtml(bfmt) + ' — ' + escapeHtml(b.label || 'Backup') + '</span>' +
+            '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">' + ((b.trips || []).length) + ' reizen</span></div>';
+        }).join('');
+    }
   }
 
   function refreshIntakeDateCheck() {
@@ -2408,7 +2502,7 @@
     });
   }
 
-  /* ---------------- Import Handling (v2.4.16 true merge) ---------------- */
+  /* ---------------- Import Handling (v2.5.0 true merge) ---------------- */
   async function handleJsonImport(text) {
     let parsed;
     try {
@@ -2633,6 +2727,7 @@
           const excCoords = lookupCoords(ex.name, null);
           days[ex.dayNumber - 1].planA.push({
             id: deterministicId('slot', ex.name, ex.dayNumber),
+            excursionId: ex.id,
             time: ex.time || '10:00',
             title: ex.name,
             description: ex.type,
