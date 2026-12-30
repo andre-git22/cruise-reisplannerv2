@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v2.5.0</title>
+  <title>Cruise &amp; Stedentrip Planner v2.5.1</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -597,7 +597,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v2.5.0</span>
+      <span class="badge badge-version" id="versionBadge">v2.5.1</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -621,7 +621,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.5.0</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.5.1</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -977,8 +977,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.5.0';
-  const CACHE_VERSION = 'cst-planner-v2.5.0';
+  const APP_VERSION = '2.5.1';
+  const CACHE_VERSION = 'cst-planner-v2.5.1';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1113,6 +1113,39 @@
       return base + '?q=' + encodeURIComponent(String(queryText));
     }
     return '';
+  }
+
+  function getLocalTodayIso(trip) {
+    const now = new Date();
+    const tz = trip && trip.meta && trip.meta.timezoneOffset;
+    if (tz && /^[+-]\d{2}:\d{2}$/.test(String(tz).trim())) {
+      const m = String(tz).trim().match(/^([+-])(\d{2}):(\d{2})$/);
+      const sign = m[1] === '-' ? -1 : 1;
+      const offsetMin = sign * (Number(m[2]) * 60 + Number(m[3]));
+      const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      const shifted = new Date(utcMs + offsetMin * 60000);
+      return shifted.toISOString().slice(0, 10);
+    }
+    const y = now.getFullYear();
+    const mo = String(now.getMonth() + 1).padStart(2, '0');
+    const da = String(now.getDate()).padStart(2, '0');
+    return y + '-' + mo + '-' + da;
+  }
+
+  function describeWeatherCode(code) {
+    const c = Number(code);
+    if (!Number.isFinite(c)) return 'Wisselend weer';
+    if (c === 0) return 'Helder / zonnig';
+    if (c === 1 || c === 2) return 'Licht tot halfbewolkt';
+    if (c === 3) return 'Bewolkt';
+    if (c === 45 || c === 48) return 'Mist of laaghangende bewolking';
+    if ([51, 53, 55, 56, 57].includes(c)) return 'Motregen';
+    if ([61, 63, 65, 66, 67].includes(c)) return 'Regen';
+    if ([71, 73, 75, 77].includes(c)) return 'Sneeuw / winterse buien';
+    if ([80, 81, 82].includes(c)) return 'Regenbuien';
+    if ([85, 86].includes(c)) return 'Sneeuwbuien';
+    if ([95, 96, 99].includes(c)) return 'Onweer / zware buien';
+    return 'Wisselend weer';
   }
 
   function getHolidayNotice(dateStr) {
@@ -1374,6 +1407,7 @@
     excursionFilter: 'all',
     userStates: {},
     weatherCache: {},
+    manualDaySelection: {},
     leafletReady: false,
     desktopMap: null,
     mobileMap: null,
@@ -1432,7 +1466,7 @@
     showToast._t = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
-  /* ---------------- Merge Helpers (v2.5.0) ---------------- */
+  /* ---------------- Merge Helpers (v2.5.1) ---------------- */
   function mergeArrayById(existingArr, incomingArr) {
     const map = new Map();
     (Array.isArray(existingArr) ? existingArr : []).forEach(item => {
@@ -1487,7 +1521,7 @@
     });
   }
 
-  /* ---------------- Import Adapter (v2.5.0) ---------------- */
+  /* ---------------- Import Adapter (v2.5.1) ---------------- */
   function normalizeImportedTrip(rawInput) {
     let source = rawInput;
     let incomingUserStates = {};
@@ -1669,51 +1703,123 @@
     return report;
   }
 
-  /* ---------------- Weather (online-aware cache) ---------------- */
-  async function fetchWeatherLabel(trip, day) {
-    const cacheKey = trip.id + '|' + (day ? day.date : 'trip');
+  /* ---------------- Weather (online-aware cache + daily/hourly) ---------------- */
+  async function fetchExtendedWeather(trip, day) {
+    const targetDate = (day && day.date) ? day.date : '';
+    const cacheKey = trip.id + '|' + (targetDate || 'trip');
     const cached = State.weatherCache[cacheKey];
-    if (cached && cached.live) return cached.label;
-    if (cached && !navigator.onLine) return cached.label;
+    if (cached && cached.live) return cached;
+    if (cached && !navigator.onLine) return cached;
 
-    const fallbackText = trip.meta.weather
-      ? trip.meta.weather.slice(0, 48) + ' [Klimaatindicatie]'
-      : 'Weer: geen klimaatdata [Offline]';
+    const fallbackClimate = trip.meta.weather
+      ? trip.meta.weather
+      : 'Geen klimaatomschrijving opgegeven voor deze reis.';
 
-    const todayStr = new Date().toISOString().slice(0, 10);
-    if (day && day.date && day.date !== todayStr) {
-      const histLabel = trip.meta.weather
-        ? trip.meta.weather.slice(0, 48) + ' [Klimaatindicatie]'
-        : 'Toekomstige dag [Geen live weer]';
-      State.weatherCache[cacheKey] = { label: histLabel, live: false };
-      return histLabel;
-    }
-    if (!navigator.onLine) {
-      State.weatherCache[cacheKey] = { label: fallbackText, live: false };
-      return fallbackText;
-    }
     const coords = (trip.meta.anchorCoords && trip.meta.anchorCoords.length === 2) ? trip.meta.anchorCoords : null;
-    if (!coords) {
-      State.weatherCache[cacheKey] = { label: fallbackText, live: false };
-      return fallbackText;
+    if (!navigator.onLine || !coords) {
+      const offlineRes = {
+        badge: navigator.onLine ? 'Klimaatindicatie' : 'Weer [Offline]',
+        summary: fallbackClimate,
+        detailLines: [],
+        hourly: [],
+        badWeatherHint: false,
+        live: false
+      };
+      State.weatherCache[cacheKey] = offlineRes;
+      return offlineRes;
     }
 
     try {
-      const url = 'https:' + '//api.open-meteo.com/v1/forecast?latitude=' + coords[0] + '&longitude=' + coords[1] + '&current_weather=true';
+      const url = 'https:' + '//api.open-meteo.com/v1/forecast?latitude=' + coords[0] + '&longitude=' + coords[1] +
+        '&current_weather=true' +
+        '&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,windspeed_10m_max' +
+        '&hourly=temperature_2m,precipitation_probability,precipitation,windspeed_10m,weathercode' +
+        '&timezone=auto';
       const res = await fetch(url);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
-      if (data && data.current_weather) {
+
+      const dTimes = (data.daily && Array.isArray(data.daily.time)) ? data.daily.time : [];
+      const dayIdx = targetDate ? dTimes.indexOf(targetDate) : 0;
+
+      if (dayIdx >= 0) {
+        const wCode = data.daily.weathercode ? data.daily.weathercode[dayIdx] : null;
+        const tMax = data.daily.temperature_2m_max ? Math.round(data.daily.temperature_2m_max[dayIdx]) : null;
+        const tMin = data.daily.temperature_2m_min ? Math.round(data.daily.temperature_2m_min[dayIdx]) : null;
+        const rainMm = data.daily.precipitation_sum ? Number(data.daily.precipitation_sum[dayIdx] || 0) : 0;
+        const rainProb = data.daily.precipitation_probability_max ? Number(data.daily.precipitation_probability_max[dayIdx] || 0) : 0;
+        const windMax = data.daily.windspeed_10m_max ? Math.round(data.daily.windspeed_10m_max[dayIdx] || 0) : 0;
+        const condText = describeWeatherCode(wCode);
+
+        const curTemp = (data.current_weather && dayIdx === 0) ? Math.round(data.current_weather.temperature) : null;
+        const badge = (curTemp !== null ? ('Nu ' + curTemp + '°C · ') : '') +
+          (tMin !== null && tMax !== null ? (tMin + '–' + tMax + '°C · ') : '') +
+          condText + ' [Open-Meteo]';
+
+        const detailLines = [
+          'Verwachting: ' + condText + (tMin !== null && tMax !== null ? (' (' + tMin + '°C min / ' + tMax + '°C max)') : ''),
+          'Neerslag: ' + rainProb + '% kans · ' + rainMm.toFixed(1) + ' mm',
+          'Max. wind: ' + windMax + ' km/h'
+        ];
+
+        const hourly = [];
+        const hTimes = (data.hourly && Array.isArray(data.hourly.time)) ? data.hourly.time : [];
+        const focusHours = ['09:00', '12:00', '15:00', '18:00', '21:00'];
+        if (targetDate && hTimes.length) {
+          focusHours.forEach(hh => {
+            const stamp = targetDate + 'T' + hh;
+            const hIdx = hTimes.indexOf(stamp);
+            if (hIdx >= 0) {
+              hourly.push({
+                time: hh,
+                temp: data.hourly.temperature_2m ? Math.round(data.hourly.temperature_2m[hIdx]) : null,
+                prob: data.hourly.precipitation_probability ? Number(data.hourly.precipitation_probability[hIdx] || 0) : 0,
+                wind: data.hourly.windspeed_10m ? Math.round(data.hourly.windspeed_10m[hIdx] || 0) : 0
+              });
+            }
+          });
+        }
+
+        const badWeatherHint = rainProb >= 55 || rainMm >= 2.5 || windMax >= 40;
+        const liveObj = {
+          badge,
+          summary: condText + ' op ' + (targetDate || 'deze dag') + '.',
+          detailLines,
+          hourly,
+          badWeatherHint,
+          live: true
+        };
+        State.weatherCache[cacheKey] = liveObj;
+        return liveObj;
+      }
+
+      if (data && data.current_weather && !targetDate) {
         const temp = Math.round(data.current_weather.temperature);
-        const label = 'Actueel: ' + temp + '°C [Live Open-Meteo]';
-        State.weatherCache[cacheKey] = { label, live: true };
-        return label;
+        const liveObj = {
+          badge: 'Actueel: ' + temp + '°C [Live Open-Meteo]',
+          summary: fallbackClimate,
+          detailLines: ['Actuele temperatuur: ' + temp + '°C'],
+          hourly: [],
+          badWeatherHint: false,
+          live: true
+        };
+        State.weatherCache[cacheKey] = liveObj;
+        return liveObj;
       }
     } catch (_) {
       // Fall back quietly to climate indication
     }
-    State.weatherCache[cacheKey] = { label: fallbackText, live: false };
-    return fallbackText;
+
+    const climObj = {
+      badge: trip.meta.weather ? 'Klimaatindicatie' : 'Buiten prognosebereik',
+      summary: fallbackClimate,
+      detailLines: targetDate ? ['Geen live prognose beschikbaar voor ' + targetDate + '; klimaatindicatie wordt getoond.'] : [],
+      hourly: [],
+      badWeatherHint: false,
+      live: false
+    };
+    State.weatherCache[cacheKey] = climObj;
+    return climObj;
   }
 
   /* ---------------- Map Rendering (Offline SVG Fallback) ---------------- */
@@ -1865,10 +1971,26 @@
     const trip = getActiveTrip();
     if (!trip) return;
     const us = getUserState(trip.id);
-    if (!us.activeDayId || !trip.days.some(d => d.id === us.activeDayId)) {
-      const today = new Date().toISOString().slice(0, 10);
-      const todayDay = trip.days.find(d => d.date === today);
-      us.activeDayId = (todayDay || trip.days[0] || {}).id || null;
+    const todayIso = getLocalTodayIso(trip);
+    const datedDays = trip.days.filter(d => d.date);
+    const todayMatch = trip.days.find(d => d.date === todayIso);
+    let autoDayId = null;
+    if (todayMatch) {
+      autoDayId = todayMatch.id;
+    } else if (datedDays.length) {
+      const sortedDated = [...datedDays].sort((a, b) => a.date.localeCompare(b.date));
+      if (todayIso < sortedDated[0].date) {
+        autoDayId = sortedDated[0].id;
+      } else if (todayIso > sortedDated[sortedDated.length - 1].date) {
+        autoDayId = sortedDated[sortedDated.length - 1].id;
+      }
+    }
+
+    if (!State.manualDaySelection[trip.id] && autoDayId && us.activeDayId !== autoDayId) {
+      us.activeDayId = autoDayId;
+      saveUserState(trip.id);
+    } else if (!us.activeDayId || !trip.days.some(d => d.id === us.activeDayId)) {
+      us.activeDayId = autoDayId || (trip.days[0] || {}).id || null;
     }
 
     const pills = document.getElementById('dayPills');
@@ -1881,6 +2003,7 @@
 
     pills.querySelectorAll('.day-pill').forEach(btn => {
       btn.addEventListener('click', async () => {
+        State.manualDaySelection[trip.id] = true;
         us.activeDayId = btn.dataset.dayId;
         await saveUserState(trip.id);
         renderDayPlan();
@@ -1948,7 +2071,9 @@
       (day.distance ? '<span class="badge badge-ok">' + escapeHtml(day.distance) + '</span>' : '') +
       (day.allAboard ? '<span class="badge badge-warn">All-aboard: ' + escapeHtml(day.allAboard) + ' (buffer ' + escapeHtml(trip.meta.allAboardBufferMin) + ' min)</span>' : '') +
       '<span class="badge badge-accent" id="weatherBadgeDay">Weer laden...</span>' +
+      (day.date === todayIso ? '<span class="badge badge-ok">Vandaag</span>' : '') +
       '</div>' +
+      '<div id="weatherDetailBox" class="diy-box" style="margin:6px 0 10px 0;padding:10px 12px;"><span class="muted">Weerverwachting laden...</span></div>' +
       (dayCostEst > 0 ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;margin-bottom:8px;">Dagindicatie: ~€' + dayCostEst.toFixed(0) + ' p.p.</span> ' : '') +
       (trip.meta.timezoneOffset ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;margin-bottom:8px;">Tijdzone: UTC' + escapeHtml(trip.meta.timezoneOffset) + '</span>' : '') +
       (allAboardWarn ? '<div class="badge badge-warn" style="white-space:normal;padding:8px 10px;border-radius:8px;margin-bottom:10px;display:block;border-color:#b03a2e;color:#78281f;background:#fdedec;">' + escapeHtml(allAboardWarn) + '</div>' : '') +
@@ -2074,6 +2199,7 @@
       prevBtn.disabled = dayIdx <= 0;
       prevBtn.addEventListener('click', async () => {
         if (dayIdx > 0) {
+          State.manualDaySelection[trip.id] = true;
           us.activeDayId = trip.days[dayIdx - 1].id;
           await saveUserState(trip.id);
           renderDayPlan();
@@ -2084,6 +2210,7 @@
       nextBtn.disabled = dayIdx < 0 || dayIdx >= trip.days.length - 1;
       nextBtn.addEventListener('click', async () => {
         if (dayIdx >= 0 && dayIdx < trip.days.length - 1) {
+          State.manualDaySelection[trip.id] = true;
           us.activeDayId = trip.days[dayIdx + 1].id;
           await saveUserState(trip.id);
           renderDayPlan();
@@ -2101,9 +2228,42 @@
 
     renderMapForActiveDayOnly();
 
-    fetchWeatherLabel(trip, day).then(label => {
+    fetchExtendedWeather(trip, day).then(info => {
       const wb = document.getElementById('weatherBadgeDay');
-      if (wb) wb.textContent = label;
+      if (wb && info && info.badge) wb.textContent = info.badge;
+      const box = document.getElementById('weatherDetailBox');
+      if (!box || !info) return;
+      const linesHtml = (info.detailLines || []).map(l => '<div>' + escapeHtml(l) + '</div>').join('');
+      const hourlyHtml = (info.hourly && info.hourly.length)
+        ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">' +
+          info.hourly.map(h =>
+            '<div style="background:#fff;border:1px solid #d5e5e8;border-radius:8px;padding:6px 8px;font-size:0.78rem;min-width:74px;">' +
+            '<strong>' + escapeHtml(h.time) + '</strong><br>' +
+            (h.temp !== null ? (escapeHtml(h.temp) + '°C · ') : '') +
+            escapeHtml(h.prob) + '%<br>' +
+            '<span class="muted">' + escapeHtml(h.wind) + ' km/u</span></div>'
+          ).join('') + '</div>'
+        : '';
+      const hintHtml = info.badWeatherHint
+        ? '<div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+          '<span class="badge badge-warn">Kans op regen of stevige wind — overweeg Plan B</span>' +
+          (plan !== 'B' ? '<button class="btn btn-sm" id="btnSwitchToPlanBWeather" type="button">Schakel naar Plan B</button>' : '') +
+          '</div>'
+        : '';
+      box.innerHTML =
+        '<div style="font-weight:700;color:var(--primary);margin-bottom:4px;">Weerverwachting</div>' +
+        '<div class="muted" style="margin-bottom:4px;">' + escapeHtml(info.summary || '') + '</div>' +
+        linesHtml +
+        hourlyHtml +
+        hintHtml;
+      const swBtn = document.getElementById('btnSwitchToPlanBWeather');
+      if (swBtn) {
+        swBtn.addEventListener('click', async () => {
+          us.planChoice[day.id] = 'B';
+          await saveUserState(trip.id);
+          renderDayPlan();
+        });
+      }
     });
   }
 
@@ -2502,7 +2662,7 @@
     });
   }
 
-  /* ---------------- Import Handling (v2.5.0 true merge) ---------------- */
+  /* ---------------- Import Handling (v2.5.1 true merge) ---------------- */
   async function handleJsonImport(text) {
     let parsed;
     try {
