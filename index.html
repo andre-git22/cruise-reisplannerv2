@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v2.5.1</title>
+  <title>Cruise &amp; Stedentrip Planner v3.0.0</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -597,7 +597,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v2.5.1</span>
+      <span class="badge badge-version" id="versionBadge">v3.0.0</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -621,7 +621,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v2.5.1</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v3.0.0</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -815,13 +815,14 @@
 
 <!-- Intake Wizard Modal -->
 <div id="intakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
-  <div class="modal">
+  <div class="modal" style="max-width:760px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard</h2>
+      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v3.0)</h2>
       <button class="btn btn-sm" id="btnCloseIntake" type="button">Sluiten</button>
     </div>
-    <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 3</p>
+    <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 4</p>
 
+    <!-- STAP 1: Basis & Data -->
     <div id="intakeStep1">
       <div class="form-grid">
         <div>
@@ -834,7 +835,7 @@
         </div>
         <div>
           <label for="inTitle">Titel van de reis</label>
-          <input type="text" id="inTitle" placeholder="bijv. Valencia Voorjaarstrip">
+          <input type="text" id="inTitle" placeholder="bijv. Valencia Voorjaarstrip of Caribbean Cruise">
         </div>
         <div>
           <label for="inStart">Startdatum</label>
@@ -842,7 +843,7 @@
         </div>
         <div>
           <label for="inDays">Aantal dagen</label>
-          <input type="number" id="inDays" min="1" max="30" value="5">
+          <input type="number" id="inDays" min="1" max="30" value="7">
         </div>
         <div>
           <label for="inTravelers">Reisgezelschap</label>
@@ -863,8 +864,10 @@
       <div id="intakeDateCheckBox" class="muted" style="margin-bottom:8px;"></div>
     </div>
 
+    <!-- STAP 2: Verblijf, Cruise & Interesses -->
     <div id="intakeStep2" style="display:none;">
       <div id="intakeCityFields">
+        <h3 style="margin:0 0 8px 0;">Stedentrip / Verblijf</h3>
         <div class="form-grid">
           <div>
             <label for="inDest">Stad / Bestemming</label>
@@ -891,11 +894,12 @@
             </select>
           </div>
         </div>
-        <label for="inPlanBPref">Plan B-voorkeur (weer)</label>
+        <label for="inPlanBPref">Plan B-voorkeur (slecht weer / binnen)</label>
         <input type="text" id="inPlanBPref" value="Musea, overdekte markten en cafés">
       </div>
 
-      <div id="intakeCruiseFields" style="display:none;">
+      <div id="intakeCruiseFields" style="display:none;margin-top:10px;">
+        <h3 style="margin:0 0 8px 0;">Cruise-gegevens</h3>
         <div class="form-grid">
           <div>
             <label for="inShip">Rederij / Schip</label>
@@ -922,16 +926,36 @@
               <option value="120">120 min</option>
             </select>
           </div>
+          <div>
+            <label for="inEmbarkDate">Inschepingsdatum / Tijd (optioneel)</label>
+            <input type="text" id="inEmbarkDate" placeholder="bijv. 2027-11-17 18:00">
+          </div>
+          <div>
+            <label for="inSeaDayPref">Voorkeur zeedagen vs. havens</label>
+            <select id="inSeaDayPref">
+              <option value="Balans zeedagen en havens" selected>Balans zeedagen en havens</option>
+              <option value="Veel havens / cultuur">Veel havens / cultuur</option>
+              <option value="Extra zeedagen voor rust">Extra zeedagen voor rust</option>
+            </select>
+          </div>
         </div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <label>Interesses &amp; thema’s voor deze reis (kies meerdere)</label>
+        <div id="intakeInterestsWrap" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px 0;"></div>
+        <label for="inInterestNotes">Aanvullende voorkeuren / sfeer (optioneel)</label>
+        <textarea id="inInterestNotes" placeholder="bijv. Geen massatoerisme, liever rustige plekken, lokale eettentjes, geen grote busreizen..." style="min-height:60px;"></textarea>
       </div>
     </div>
 
+    <!-- STAP 3: Excursies -->
     <div id="intakeStep3" style="display:none;">
-      <p class="muted" style="margin-top:0;">Voeg optioneel nul, één of meerdere excursies toe en koppel ze direct aan een dag in Plan A.</p>
+      <p class="muted" style="margin-top:0;">Voeg optioneel alvast bekende excursies of vaste tickets toe en koppel ze aan een dag in Plan A.</p>
       <div class="form-grid">
         <div>
           <label for="inExcName">Naam excursie</label>
-          <input type="text" id="inExcName" placeholder="bijv. Kustwandeling">
+          <input type="text" id="inExcName" placeholder="bijv. Kustwandeling of Caminito del Rey">
         </div>
         <div>
           <label for="inExcType">Type</label>
@@ -961,11 +985,26 @@
       <div id="intakeExcList" style="margin-top:10px;"></div>
     </div>
 
-    <div style="display:flex;justify-content:space-between;margin-top:16px;">
+    <!-- STAP 4: AI-prompt & Intake-JSON kopiëren -->
+    <div id="intakeStep4" style="display:none;">
+      <div class="diy-box" style="margin-top:0;margin-bottom:12px;">
+        <strong>Stap 4: Maak AI-vraag + JSON (aanbevolen) of sla basisreis direct op</strong>
+        <p class="muted" style="margin:4px 0 0 0;">Kopieer onderstaande prompt + intake-JSON en plak die in je AI-chat. Importeer de JSON die de AI teruggeeft daarna via <em>Beheer &amp; Sync → JSON importeren</em>.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <button class="btn btn-primary btn-sm" id="btnCopyAiPrompt" type="button">Kopieer AI-vraag + JSON</button>
+        <button class="btn btn-sm" id="btnCopyIntakeJsonOnly" type="button">Alleen intake-JSON kopiëren</button>
+        <button class="btn btn-sm" id="btnGoToImport" type="button">Naar Beheer &amp; Import →</button>
+      </div>
+      <label for="inAiPromptPreview">Voorbeeld van de AI-opdracht (incl. JSON-schema &amp; al jouw ingevulde gegevens)</label>
+      <textarea id="inAiPromptPreview" readonly style="min-height:220px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.78rem;"></textarea>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;margin-top:16px;gap:8px;flex-wrap:wrap;">
       <button class="btn" id="btnIntakePrev" type="button" style="visibility:hidden;">Vorige</button>
-      <div style="display:flex;gap:8px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn btn-primary" id="btnIntakeNext" type="button">Volgende</button>
-        <button class="btn btn-accent" id="btnIntakeSave" type="button" style="display:none;">Reis opslaan</button>
+        <button class="btn btn-accent" id="btnIntakeSave" type="button" style="display:none;">Basisreis direct opslaan</button>
       </div>
     </div>
   </div>
@@ -977,8 +1016,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.5.1';
-  const CACHE_VERSION = 'cst-planner-v2.5.1';
+  const APP_VERSION = '3.0.0';
+  const CACHE_VERSION = 'cst-planner-v3.0.0';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1466,7 +1505,7 @@
     showToast._t = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
-  /* ---------------- Merge Helpers (v2.5.1) ---------------- */
+  /* ---------------- Merge Helpers (v3.0.0) ---------------- */
   function mergeArrayById(existingArr, incomingArr) {
     const map = new Map();
     (Array.isArray(existingArr) ? existingArr : []).forEach(item => {
@@ -1521,7 +1560,7 @@
     });
   }
 
-  /* ---------------- Import Adapter (v2.5.1) ---------------- */
+  /* ---------------- Import Adapter (v3.0.0) ---------------- */
   function normalizeImportedTrip(rawInput) {
     let source = rawInput;
     let incomingUserStates = {};
@@ -2609,34 +2648,128 @@
     updateBackupStatusUI();
   }
 
-  /* ---------------- Intake Wizard ---------------- */
+  /* ---------------- Intake Wizard (v3.0) ---------------- */
+  const INTAKE_INTERESTS = [
+    'Wandelen & natuur',
+    'Cultuur & musea',
+    'Architectuur & erfgoed',
+    'Lokale keuken & markten',
+    'Fotografie',
+    'Rust & ontspanning',
+    'Winkelen & boulevards',
+    'Strand & kust',
+    'Zeedagen & wellness',
+    'Zelfstandig OV / geen busgroepen'
+  ];
+
   function openIntake() {
     State.intakeStep = 1;
     State.intakeExcursions = [];
+    State.intakeInterests = ['Wandelen & natuur', 'Cultuur & musea', 'Lokale keuken & markten'];
     document.getElementById('intakeModal').classList.add('open');
+    renderIntakeInterestChips();
     updateIntakeUI();
+  }
+
+  function renderIntakeInterestChips() {
+    const wrap = document.getElementById('intakeInterestsWrap');
+    if (!wrap) return;
+    wrap.innerHTML = INTAKE_INTERESTS.map(label => {
+      const active = (State.intakeInterests || []).includes(label);
+      return '<button type="button" class="filter-btn' + (active ? ' active' : '') + '" data-interest="' + escapeHtml(label) + '">' + escapeHtml(label) + '</button>';
+    }).join('');
+    wrap.querySelectorAll('[data-interest]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.interest;
+        const arr = State.intakeInterests || [];
+        const idx = arr.indexOf(val);
+        if (idx >= 0) arr.splice(idx, 1);
+        else arr.push(val);
+        State.intakeInterests = arr;
+        renderIntakeInterestChips();
+      });
+    });
+  }
+
+  function collectIntakePayload() {
+    const rawType = document.getElementById('inType').value;
+    const type = (rawType === 'cruise' || rawType === 'combo') ? rawType : 'city';
+    const excludedDates = document.getElementById('inExcluded').value
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      type,
+      meta: {
+        title: document.getElementById('inTitle').value.trim() || 'Nieuwe reis',
+        startDate: document.getElementById('inStart').value || '',
+        daysCount: Math.max(1, Math.min(30, Number(document.getElementById('inDays').value || 7))),
+        travelers: document.getElementById('inTravelers').value.trim() || '2 volwassenen',
+        budget: document.getElementById('inBudget').value || 'Middenklasse',
+        excludedDates,
+        destination: document.getElementById('inDest').value.trim() || '',
+        anchor: document.getElementById('inAnchor').value.trim() || '',
+        pace: document.getElementById('inPace').value || '',
+        transport: document.getElementById('inTransport').value || '',
+        planBPreference: document.getElementById('inPlanBPref').value.trim() || '',
+        ship: document.getElementById('inShip').value.trim() || '',
+        region: document.getElementById('inRegion').value.trim() || '',
+        cabinPreference: document.getElementById('inCabin').value || '',
+        allAboardBufferMin: Number(document.getElementById('inBuffer').value || 90),
+        boardingInfo: document.getElementById('inEmbarkDate').value.trim() || '',
+        seaDayPreference: document.getElementById('inSeaDayPref').value || '',
+        interests: [...(State.intakeInterests || [])],
+        interestNotes: document.getElementById('inInterestNotes').value.trim() || ''
+      },
+      excursions: [...State.intakeExcursions]
+    };
+  }
+
+  function buildAiPromptFromIntake() {
+    const payload = collectIntakePayload();
+    const jsonStr = JSON.stringify(payload, null, 2);
+    return [
+      'Je bent een ervaren reis- en cruisespecialist.',
+      'Maak op basis van de onderstaande intake-JSON een complete, realistische en rustige reisplanning in geldige JSON (schemaVersion: "2.0") die direct kan worden geïmporteerd in mijn Cruise & Stedentrip Planner v3.0.',
+      '',
+      'Belangrijke eisen:',
+      '- Houd rekening met alle opgegeven interesses, budgetniveau, reistempo, vervoer, uitgesloten data en (bij cruise/combinatie) all-aboard buffer en rustige hutvoorkeur.',
+      '- Gebruik echte locaties met geldige lat/lng-coördinaten waar bekend, en een realistisch Plan B voor regen/slecht weer.',
+      '- Geef alleen geldige JSON terug met top-level velden: schemaVersion, id, type, meta, days (met planA, planB, planBText), excursions (eventueel met diyGuide) en packingList.',
+      '',
+      'Intake-JSON:',
+      '```json',
+      jsonStr,
+      '```'
+    ].join('\n');
   }
 
   function updateIntakeUI() {
     const s = State.intakeStep;
-    document.getElementById('intakeStepLabel').textContent = 'Stap ' + s + ' van 3';
+    document.getElementById('intakeStepLabel').textContent = 'Stap ' + s + ' van 4';
     document.getElementById('intakeStep1').style.display = s === 1 ? 'block' : 'none';
     document.getElementById('intakeStep2').style.display = s === 2 ? 'block' : 'none';
     document.getElementById('intakeStep3').style.display = s === 3 ? 'block' : 'none';
+    document.getElementById('intakeStep4').style.display = s === 4 ? 'block' : 'none';
     document.getElementById('btnIntakePrev').style.visibility = s > 1 ? 'visible' : 'hidden';
-    document.getElementById('btnIntakeNext').style.display = s < 3 ? 'inline-flex' : 'none';
-    document.getElementById('btnIntakeSave').style.display = s === 3 ? 'inline-flex' : 'none';
+    document.getElementById('btnIntakeNext').style.display = s < 4 ? 'inline-flex' : 'none';
+    document.getElementById('btnIntakeSave').style.display = s === 4 ? 'inline-flex' : 'none';
 
     const type = document.getElementById('inType').value;
     document.getElementById('intakeCityFields').style.display = type === 'cruise' ? 'none' : 'block';
     document.getElementById('intakeCruiseFields').style.display = type === 'city' ? 'none' : 'block';
 
     if (s === 3) {
-      const days = Math.max(1, Math.min(30, Number(document.getElementById('inDays').value || 5)));
+      const days = Math.max(1, Math.min(30, Number(document.getElementById('inDays').value || 7)));
       let opts = '<option value="">Nog niet inplannen</option>';
       for (let i = 1; i <= days; i++) opts += '<option value="' + i + '">Dag ' + i + '</option>';
       document.getElementById('inExcDay').innerHTML = opts;
       renderIntakeExcList();
+    }
+    if (s === 4) {
+      document.getElementById('inAiPromptPreview').value = buildAiPromptFromIntake();
     }
   }
 
@@ -2662,7 +2795,7 @@
     });
   }
 
-  /* ---------------- Import Handling (v2.5.1 true merge) ---------------- */
+  /* ---------------- Import Handling (v3.0.0 true merge) ---------------- */
   async function handleJsonImport(text) {
     let parsed;
     try {
@@ -2844,7 +2977,7 @@
     document.getElementById('btnNewTripManage').addEventListener('click', openIntake);
     document.getElementById('btnCloseIntake').addEventListener('click', () => document.getElementById('intakeModal').classList.remove('open'));
     document.getElementById('btnIntakePrev').addEventListener('click', () => { State.intakeStep = Math.max(1, State.intakeStep - 1); updateIntakeUI(); });
-    document.getElementById('btnIntakeNext').addEventListener('click', () => { State.intakeStep = Math.min(3, State.intakeStep + 1); updateIntakeUI(); });
+    document.getElementById('btnIntakeNext').addEventListener('click', () => { State.intakeStep = Math.min(4, State.intakeStep + 1); updateIntakeUI(); });
     document.getElementById('inType').addEventListener('change', updateIntakeUI);
 
     document.getElementById('btnAddIntakeExc').addEventListener('click', () => {
@@ -2864,12 +2997,44 @@
       renderIntakeExcList();
     });
 
+    document.getElementById('btnCopyAiPrompt').addEventListener('click', async () => {
+      const text = buildAiPromptFromIntake();
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('AI-vraag + intake-JSON gekopieerd naar klembord');
+      } catch (_) {
+        const ta = document.getElementById('inAiPromptPreview');
+        ta.select();
+        document.execCommand('copy');
+        showToast('AI-vraag + intake-JSON geselecteerd & gekopieerd');
+      }
+    });
+
+    document.getElementById('btnCopyIntakeJsonOnly').addEventListener('click', async () => {
+      const text = JSON.stringify(collectIntakePayload(), null, 2);
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Alleen intake-JSON gekopieerd naar klembord');
+      } catch (_) {
+        showToast('Kopiëren mislukt — selecteer handmatig');
+      }
+    });
+
+    document.getElementById('btnGoToImport').addEventListener('click', () => {
+      document.getElementById('intakeModal').classList.remove('open');
+      switchTab('beheer');
+      showToast('Plak of kies hier de JSON die de AI heeft gemaakt');
+    });
+
     document.getElementById('btnIntakeSave').addEventListener('click', async () => {
-      const title = document.getElementById('inTitle').value.trim() || 'Nieuwe reis';
-      const type = document.getElementById('inType').value === 'cruise' ? 'cruise' : 'city';
-      const numDays = Math.max(1, Math.min(30, Number(document.getElementById('inDays').value || 5)));
-      const startStr = document.getElementById('inStart').value;
-      const anchor = type === 'cruise' ? (document.getElementById('inRegion').value || 'Cruise Terminal') : (document.getElementById('inAnchor').value || document.getElementById('inDest').value || 'Centrum');
+      const payload = collectIntakePayload();
+      const title = payload.meta.title;
+      const type = payload.type;
+      const numDays = payload.meta.daysCount;
+      const startStr = payload.meta.startDate;
+      const anchor = type === 'cruise'
+        ? (payload.meta.region || 'Cruise Terminal')
+        : (payload.meta.anchor || payload.meta.destination || payload.meta.region || 'Centrum');
       const anchorCoords = lookupCoords(anchor, [36.7213, -4.4214]);
       const tripId = deterministicId('trip', title, Date.now());
       const days = [];
@@ -2880,9 +3045,18 @@
           dt.setDate(dt.getDate() + (i - 1));
           dateStr = dt.toISOString().slice(0, 10);
         }
-        days.push({ id: tripId + '-day-' + i, dayNumber: i, date: dateStr, title: 'Dag ' + i, planA: [], planB: [], planBText: 'Plan B: overdekt alternatief.' });
+        const isExcluded = dateStr && payload.meta.excludedDates.includes(dateStr);
+        days.push({
+          id: tripId + '-day-' + i,
+          dayNumber: i,
+          date: dateStr,
+          title: isExcluded ? ('Dag ' + i + ' (Uitgesloten datum)') : ('Dag ' + i),
+          planA: [],
+          planB: [],
+          planBText: payload.meta.planBPreference || 'Plan B: overdekt alternatief.'
+        });
       }
-      State.intakeExcursions.forEach(ex => {
+      payload.excursions.forEach(ex => {
         if (ex.dayNumber && days[ex.dayNumber - 1]) {
           const excCoords = lookupCoords(ex.name, null);
           days[ex.dayNumber - 1].planA.push({
@@ -2903,23 +3077,21 @@
         schemaVersion: SCHEMA_VERSION,
         id: tripId,
         type,
-        meta: {
-          title,
-          subtitle: document.getElementById('inTravelers').value + ' · ' + document.getElementById('inBudget').value,
+        meta: Object.assign({}, payload.meta, {
+          subtitle: payload.meta.travelers + ' · ' + payload.meta.budget + (payload.meta.interests.length ? ' · ' + payload.meta.interests.slice(0, 3).join(', ') : ''),
           anchor,
           anchorCoords,
-          weather: '',
-          allAboardBufferMin: Number(document.getElementById('inBuffer').value || 90)
-        },
+          weather: ''
+        }),
         days,
-        excursions: [...State.intakeExcursions],
+        excursions: [...payload.excursions],
         packingList: [{ id: deterministicId('pk', 'id-kaart'), category: 'Documenten & Geld', text: 'Geldig paspoort / ID-kaart' }]
       };
       State.trips.push(newTrip);
       await saveTrip(newTrip);
       State.activeTripId = newTrip.id;
       document.getElementById('intakeModal').classList.remove('open');
-      showToast('Nieuwe reis opgeslagen: ' + title);
+      showToast('Nieuwe basisreis opgeslagen: ' + title);
       renderAll();
     });
 
