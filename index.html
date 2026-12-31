@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v3.4.0</title>
+  <title>Cruise &amp; Stedentrip Planner v3.5.0</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -597,7 +597,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v3.4.0</span>
+      <span class="badge badge-version" id="versionBadge">v3.5.0</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -621,7 +621,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v3.4.0</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v3.5.0</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -837,7 +837,7 @@
 <div id="intakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
   <div class="modal" style="max-width:760px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v3.4)</h2>
+      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v3.5)</h2>
       <button class="btn btn-sm" id="btnCloseIntake" type="button">Sluiten</button>
     </div>
     <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 4</p>
@@ -1043,8 +1043,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '3.4.0';
-  const CACHE_VERSION = 'cst-planner-v3.4.0';
+  const APP_VERSION = '3.5.0';
+  const CACHE_VERSION = 'cst-planner-v3.5.0';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -2352,6 +2352,33 @@
           '<input type="checkbox" class="slot-check" data-slot-id="' + escapeHtml(s.id) + '"' + (checked ? ' checked' : '') + ' aria-label="Afvinken">' +
           '</div>' +
           (s.description ? '<p class="muted" style="margin:4px 0;">' + escapeHtml(s.description) + '</p>' : '') +
+          (() => {
+            const matchedExc = (Array.isArray(trip.excursions) ? trip.excursions : []).find(ex => isSameExcursionSlot(s, ex));
+            if (!matchedExc) return '';
+            const exDist = (matchedExc.totalDistanceKm !== null && matchedExc.totalDistanceKm !== undefined && matchedExc.totalDistanceKm !== '')
+              ? (String(matchedExc.totalDistanceKm) + (String(matchedExc.totalDistanceKm).toLowerCase().includes('km') ? '' : ' km'))
+              : '';
+            const exDur = matchedExc.totalDuration ? String(matchedExc.totalDuration) : '';
+            const exCost = matchedExc.estimatedCost ? String(matchedExc.estimatedCost) : '';
+            const exHighlights = Array.isArray(matchedExc.highlights) ? matchedExc.highlights : [];
+            const exDiy = matchedExc.diyGuide || null;
+            const infoBadges = [];
+            if (exDist) infoBadges.push('Afstand: ' + exDist);
+            if (exDur) infoBadges.push('Duur: ' + exDur);
+            if (exCost) infoBadges.push('Kosten: ' + exCost);
+            return '<details style="margin:6px 0 4px 0;">' +
+              '<summary class="btn btn-sm" style="display:inline-flex;">Excursie-info' + (infoBadges.length ? ' (' + escapeHtml(infoBadges.join(' · ')) + ')' : '') + '</summary>' +
+              '<div class="diy-box" style="margin-top:6px;">' +
+              (matchedExc.whatToSee ? '<p style="margin:4px 0;"><strong>Wat is er te zien:</strong> ' + escapeHtml(matchedExc.whatToSee) + '</p>' : '') +
+              (matchedExc.note ? '<p style="margin:4px 0;"><strong>Toelichting:</strong> ' + escapeHtml(matchedExc.note) + '</p>' : '') +
+              (exHighlights.length ? '<div style="margin:4px 0;"><strong>Hoogtepunten:</strong><ul style="margin:4px 0 0 18px;padding:0;">' + exHighlights.map(h => '<li>' + escapeHtml(h) + '</li>').join('') + '</ul></div>' : '') +
+              (matchedExc.cruiseVsDiy ? '<p style="margin:4px 0;"><strong>Zelfstandig vs. tour:</strong> ' + escapeHtml(matchedExc.cruiseVsDiy) + '</p>' : '') +
+              (exDiy && Array.isArray(exDiy.steps) && exDiy.steps.length ? '<div style="margin:6px 0;"><strong>Routestappen:</strong>' + exDiy.steps.map(st => '<div class="diy-step"><strong>' + escapeHtml(st.step || '') + (st.step ? '. ' : '') + escapeHtml(st.title || '') + '</strong>' + (st.highlights ? '<div class="muted" style="font-size:0.82rem;">' + escapeHtml(st.highlights) + '</div>' : '') + '</div>').join('') + '</div>' : '') +
+              (exDiy && exDiy.returnAdvice ? '<p style="margin:4px 0;"><strong>Terugreis:</strong> ' + escapeHtml(exDiy.returnAdvice) + '</p>' : '') +
+              (exDiy && exDiy.planB ? '<p style="margin:4px 0;"><strong>Plan B:</strong> ' + escapeHtml(exDiy.planB) + '</p>' : '') +
+              '<div style="margin-top:6px;"><button class="btn btn-sm btn-map-exc-day" data-exc-id="' + escapeHtml(matchedExc.id) + '" type="button">🗺️ Excursieroute op kaart</button></div>' +
+              '</div></details>';
+          })() +
           '<div class="slot-actions">' +
           (mapsUrl ? '<a class="btn btn-sm" href="' + escapeHtml(mapsUrl) + '" target="_blank" rel="noopener">Apple Kaarten</a>' : '') +
           '<button class="btn btn-sm btn-move-slot" data-slot-id="' + escapeHtml(s.id) + '" data-dir="up" data-plan="' + escapeHtml(plan) + '" type="button" title="Omhoog">↑</button>' +
@@ -2419,6 +2446,14 @@
         us.checkedSlots[chk.dataset.slotId] = chk.checked;
         await saveUserState(trip.id);
         renderDayPlan();
+      });
+    });
+
+    wrap.querySelectorAll('.btn-map-exc-day').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const excId = btn.dataset.excId;
+        const ex = (trip.excursions || []).find(e => e.id === excId);
+        if (ex) openExcursionMap(ex);
       });
     });
 
@@ -2739,11 +2774,15 @@
         String(ex.verdict || '').toLowerCase().includes('zelfstandig');
       const diy = ex.diyGuide || buildFallbackDiyGuide(ex, trip);
 
-      const distText = (ex.totalDistanceKm !== null && ex.totalDistanceKm !== undefined && ex.totalDistanceKm !== '')
-        ? (escapeHtml(ex.totalDistanceKm) + (String(ex.totalDistanceKm).toLowerCase().includes('km') ? '' : ' km'))
+      const distRaw = (ex.totalDistanceKm !== null && ex.totalDistanceKm !== undefined && ex.totalDistanceKm !== '')
+        ? (String(ex.totalDistanceKm) + (String(ex.totalDistanceKm).toLowerCase().includes('km') ? '' : ' km'))
         : '';
-      const durText = ex.totalDuration ? escapeHtml(ex.totalDuration) : '';
-      const costText = ex.estimatedCost ? escapeHtml(ex.estimatedCost) : '';
+      const durRaw = ex.totalDuration ? String(ex.totalDuration) : '';
+      const costRaw = ex.estimatedCost ? String(ex.estimatedCost) : '';
+
+      const distText = distRaw ? escapeHtml(distRaw) : '';
+      const durText = durRaw ? escapeHtml(durRaw) : '';
+      const costText = costRaw ? escapeHtml(costRaw) : '';
 
       const metaBadges = [];
       if (distText) metaBadges.push('<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Afstand: ' + distText + '</span>');
@@ -2767,9 +2806,9 @@
       else summaryParts.push(isSelfGuided ? 'Zelfstandige route met afstand, tijd en bezienswaardigheden.' : 'Excursie met praktische info, route en bezienswaardigheden.');
 
       const summaryLineParts = [];
-      if (distText) summaryLineParts.push('Afstand: ' + distText);
-      if (durText) summaryLineParts.push('Tijd: ' + durText);
-      if (costText) summaryLineParts.push('Kosten: ' + costText);
+      if (distRaw) summaryLineParts.push('Afstand: ' + distRaw);
+      if (durRaw) summaryLineParts.push('Tijd: ' + durRaw);
+      if (costRaw) summaryLineParts.push('Kosten: ' + costRaw);
       if (highlightsArr.length) summaryLineParts.push('Te zien: ' + highlightsArr.slice(0, 3).join(', '));
       else if (whatToSee) summaryLineParts.push('Te zien: ' + whatToSee);
 
@@ -2818,14 +2857,14 @@
         '</div>';
 
       const collapseLabel = isSelfGuided
-        ? 'Uitgebreide route, afstand, tijd & wat te zien (inklappen)'
-        : 'Uitgebreide beschrijving, route & wat te zien (inklappen)';
+        ? 'Uitgebreide route, afstand, tijd & wat te zien'
+        : 'Uitgebreide beschrijving, route & wat te zien';
 
       return '<div class="card" style="box-shadow:none;margin-bottom:10px;">' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">' +
         '<div><h3>' + escapeHtml(ex.name) + '</h3>' +
         '<span class="badge badge-accent">' + escapeHtml(ex.type) + '</span> ' +
-        (ex.verdict ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">' + escapeHtml(ex.verdict) + '</span> ' : '') +
+        (ex.verdict && String(ex.verdict).trim().toLowerCase() !== String(ex.type || '').trim().toLowerCase() ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">' + escapeHtml(ex.verdict) + '</span> ' : '') +
         metaBadges.join(' ') +
         '</div>' +
         '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
@@ -3155,7 +3194,7 @@
     const jsonStr = JSON.stringify(payload, null, 2);
     return [
       'Je bent een ervaren reis- en cruisespecialist.',
-      'Maak op basis van de onderstaande intake-JSON een complete, realistische en rustige reisplanning in geldige JSON (schemaVersion: "2.0") die direct kan worden geïmporteerd in mijn Cruise & Stedentrip Planner v3.4.',
+      'Maak op basis van de onderstaande intake-JSON een complete, realistische en rustige reisplanning in geldige JSON (schemaVersion: "2.0") die direct kan worden geïmporteerd in mijn Cruise & Stedentrip Planner v3.5.',
       '',
       'Belangrijke eisen:',
       '- Houd rekening met alle opgegeven interesses, budgetniveau, reistempo, vervoer, uitgesloten data en (bij cruise/combinatie) all-aboard buffer en rustige hutvoorkeur.',
