@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v3.2.0</title>
+  <title>Cruise &amp; Stedentrip Planner v3.3.0</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -597,7 +597,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v3.2.0</span>
+      <span class="badge badge-version" id="versionBadge">v3.3.0</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -621,7 +621,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v3.2.0</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v3.3.0</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -834,7 +834,7 @@
 <div id="intakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
   <div class="modal" style="max-width:760px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v3.2)</h2>
+      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v3.3)</h2>
       <button class="btn btn-sm" id="btnCloseIntake" type="button">Sluiten</button>
     </div>
     <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 4</p>
@@ -1040,8 +1040,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '3.2.0';
-  const CACHE_VERSION = 'cst-planner-v3.2.0';
+  const APP_VERSION = '3.3.0';
+  const CACHE_VERSION = 'cst-planner-v3.3.0';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -2576,6 +2576,85 @@
     return findExcursionPlannedDays(trip, ex).length > 0;
   }
 
+  function buildFallbackDiyGuide(ex, trip) {
+    const isSelf = String(ex.type || '').toLowerCase().includes('zelfstandig') ||
+      String(ex.verdict || '').toLowerCase().includes('zelfstandig');
+    if (!isSelf) return null;
+    const anchorName = (trip && trip.meta && trip.meta.anchor) ? trip.meta.anchor : 'Centrum / vertrekpunt';
+    const anchorCoords = (trip && trip.meta && Array.isArray(trip.meta.anchorCoords) && trip.meta.anchorCoords.length === 2)
+      ? trip.meta.anchorCoords
+      : null;
+    const destCoords = lookupCoords(ex.name + ' ' + (ex.note || ''), anchorCoords);
+    const distNum = parseFloat(String(ex.totalDistanceKm || '').replace(',', '.'));
+    const hasDist = Number.isFinite(distNum) && distNum > 0;
+    const walkMin = hasDist ? Math.max(15, Math.round((distNum / 4.2) * 60)) : 45;
+    return {
+      startPoint: {
+        name: anchorName,
+        lat: anchorCoords ? anchorCoords[0] : null,
+        lng: anchorCoords ? anchorCoords[1] : null
+      },
+      endPoint: {
+        name: ex.name,
+        lat: destCoords ? destCoords[0] : null,
+        lng: destCoords ? destCoords[1] : null
+      },
+      distanceSummary: hasDist
+        ? ('Totale afstand ca. ' + distNum + ' km (geschatte loopeffectieve tijd ca. ' + walkMin + ' min zonder pauzes).')
+        : 'Afstand varieert per gekozen wandel- of OV-route; combineer te voet met lokaal OV waar handig.',
+      steps: [
+        {
+          step: 1,
+          time: 'Start',
+          title: 'Vertrek vanaf ' + anchorName,
+          mode: String(ex.type || '').toLowerCase().includes('trein') || String(ex.type || '').toLowerCase().includes('bus') || String(ex.type || '').toLowerCase().includes('ov') ? 'Te voet / OV' : 'Te voet',
+          distanceKm: hasDist ? (distNum * 0.4).toFixed(1) : '',
+          durationMin: Math.max(10, Math.round(walkMin * 0.4)),
+          stayMin: 20,
+          lat: anchorCoords ? anchorCoords[0] : null,
+          lng: anchorCoords ? anchorCoords[1] : null,
+          highlights: 'Volg de route richting ' + ex.name + ' en let op openingstijden of ticketreserveringen.',
+          cost: ex.estimatedCost || 'Zie richtprijs'
+        },
+        {
+          step: 2,
+          time: 'Hoofdstuk',
+          title: ex.name,
+          mode: 'Ter plaatse',
+          distanceKm: hasDist ? (distNum * 0.2).toFixed(1) : '',
+          durationMin: Math.max(10, Math.round(walkMin * 0.2)),
+          stayMin: 60,
+          lat: destCoords ? destCoords[0] : null,
+          lng: destCoords ? destCoords[1] : null,
+          highlights: ex.whatToSee || ex.note || 'Rustig verkennen op eigen tempo met tijd voor foto’s en een korte pauze.',
+          cost: ex.estimatedCost || ''
+        },
+        {
+          step: 3,
+          time: 'Terugweg',
+          title: 'Terugkeer richting ' + anchorName,
+          mode: 'Te voet / OV',
+          distanceKm: hasDist ? (distNum * 0.4).toFixed(1) : '',
+          durationMin: Math.max(10, Math.round(walkMin * 0.4)),
+          stayMin: 0,
+          lat: anchorCoords ? anchorCoords[0] : null,
+          lng: anchorCoords ? anchorCoords[1] : null,
+          highlights: 'Neem een alternatieve straat of rechtstreekse bus/trein terug naar het uitgangspunt.',
+          cost: 'Lokaal tarief'
+        }
+      ],
+      prepChecklist: [
+        'Comfortabele schoenen, water en offline kaart/tickets bij de hand houden.',
+        'Controleer vooraf openingstijden, sluitingsdagen en (bij cruise) de all-aboard tijd.'
+      ],
+      returnAdvice: 'Keer op tijd terug via directe wandelroute, lokaal OV of taxi met ruim tijdsverschil.',
+      emergencyFallback: 'Bij vermoeidheid, drukte of tijdgebrek eenvoudig inkorten via lokaal OV of taxi.',
+      planB: (trip && trip.meta && trip.meta.planBPreference)
+        ? ('Bij regen of slecht weer: ' + trip.meta.planBPreference)
+        : 'Bij regen of slecht weer: kies een nabijgelegen museum, overdekte markt of café.'
+    };
+  }
+
   function renderExcursions() {
     const trip = getActiveTrip();
     if (!trip) return;
@@ -2599,64 +2678,91 @@
     const dayOptions = trip.days.map(d => '<option value="' + escapeHtml(d.id) + '">Dag ' + escapeHtml(d.dayNumber) + (d.date ? ' (' + escapeHtml(d.date) + ')' : '') + '</option>').join('');
 
     listEl.innerHTML = filtered.map(ex => {
-      const diy = ex.diyGuide;
-      const diyHtml = diy ? (
-        '<details style="margin-top:8px;">' +
-        '<summary class="btn btn-sm" style="display:inline-flex;">Bekijk route &amp; stappen' + (ex.totalDistanceKm ? ' (' + escapeHtml(ex.totalDistanceKm) + ' km)' : '') + '</summary>' +
-        '<div class="diy-box">' +
-        (diy.startPoint ? '<p style="margin:0 0 6px 0;"><strong>Start:</strong> ' + escapeHtml(diy.startPoint.name) + ' · <strong>Eind:</strong> ' + escapeHtml((diy.endPoint || {}).name || '') + '</p>' : '') +
-        (Array.isArray(diy.steps) ? diy.steps.map(st =>
-          '<div class="diy-step"><strong>' + escapeHtml(st.step) + '. ' + escapeHtml(st.title) + '</strong> (' + escapeHtml(st.time || '') + ' · ' + escapeHtml(st.mode || '') + (st.distanceKm ? ' · ' + escapeHtml(st.distanceKm) + ' km' : '') + ')<br>' +
-          '<span class="muted">' + escapeHtml(st.highlights || '') + '</span></div>'
-        ).join('') : '') +
-        (diy.returnAdvice ? '<p style="margin:8px 0 0 0;"><strong>Terugreis:</strong> ' + escapeHtml(diy.returnAdvice) + '</p>' : '') +
-        (diy.planB ? '<p style="margin:4px 0 0 0;"><strong>Plan B:</strong> ' + escapeHtml(diy.planB) + '</p>' : '') +
-        '</div></details>'
-      ) : '';
+      const isSelfGuided = String(ex.type || '').toLowerCase().includes('zelfstandig') ||
+        String(ex.verdict || '').toLowerCase().includes('zelfstandig');
+      const diy = ex.diyGuide || buildFallbackDiyGuide(ex, trip);
+
+      const distText = (ex.totalDistanceKm !== null && ex.totalDistanceKm !== undefined && ex.totalDistanceKm !== '')
+        ? (escapeHtml(ex.totalDistanceKm) + (String(ex.totalDistanceKm).toLowerCase().includes('km') ? '' : ' km'))
+        : '';
+      const durText = ex.totalDuration ? escapeHtml(ex.totalDuration) : '';
+      const costText = ex.estimatedCost ? escapeHtml(ex.estimatedCost) : '';
 
       const metaBadges = [];
-      if (ex.totalDistanceKm !== null && ex.totalDistanceKm !== undefined && ex.totalDistanceKm !== '') {
-        metaBadges.push('<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Afstand: ' + escapeHtml(ex.totalDistanceKm) + (String(ex.totalDistanceKm).toLowerCase().includes('km') ? '' : ' km') + '</span>');
-      }
-      if (ex.totalDuration) {
-        metaBadges.push('<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Duur: ' + escapeHtml(ex.totalDuration) + '</span>');
-      }
-      if (ex.estimatedCost) {
-        metaBadges.push('<span class="badge badge-ok">' + escapeHtml(ex.estimatedCost) + '</span>');
-      }
+      if (distText) metaBadges.push('<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Afstand: ' + distText + '</span>');
+      if (durText) metaBadges.push('<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Tijd / Duur: ' + durText + '</span>');
+      if (costText) metaBadges.push('<span class="badge badge-ok">' + costText + '</span>');
 
-      const highlightsArr = Array.isArray(ex.highlights)
+      const highlightsArr = Array.isArray(ex.highlights) && ex.highlights.length
         ? ex.highlights
         : (Array.isArray(diy && diy.highlights) ? diy.highlights : []);
-      const highlightsHtml = highlightsArr.length
-        ? '<div style="margin-top:8px;font-size:0.86rem;"><strong>Bezienswaardigheden &amp; hoogtepunten:</strong><ul style="margin:4px 0 0 18px;padding:0;">' +
-          highlightsArr.map(h => '<li>' + escapeHtml(h) + '</li>').join('') +
-          '</ul></div>'
-        : '';
 
-      const cruiseAdvice = ex.cruiseVsDiy || ex.shipVsDiy || ex.advice || '';
-      const cruiseAdviceHtml = cruiseAdvice
-        ? '<div class="diy-box" style="margin-top:8px;background:#f4f9fc;border-color:#c9dfee;">' +
-          '<strong>Zelf doen vs. rederij-excursie:</strong> ' + escapeHtml(cruiseAdvice) +
+      const whatToSee = ex.whatToSee || ex.description || (diy && diy.whatToSee) || '';
+      const cruiseAdvice = ex.cruiseVsDiy || ex.shipVsDiy || ex.advice || (diy && diy.cruiseVsDiy) ||
+        (isSelfGuided
+          ? 'Goed zelfstandig te organiseren op eigen tempo en tegen lagere kosten; kies alleen voor een georganiseerde tour bij lastige bereikbaarheid of strakke tijdschema’s.'
+          : 'Overweeg een georganiseerde tour wanneer vervoer, tickets of strakke terugkeertijden extra zekerheid vragen.');
+
+      // Korte samenvatting altijd zichtbaar boven de inklapbare uitwerking
+      const summaryParts = [];
+      if (ex.note) summaryParts.push(ex.note);
+      else if (whatToSee) summaryParts.push(whatToSee);
+      else summaryParts.push(isSelfGuided ? 'Zelfstandige route met afstand, tijd en bezienswaardigheden.' : 'Excursie met praktische info, route en bezienswaardigheden.');
+
+      const summaryLineParts = [];
+      if (distText) summaryLineParts.push('Afstand: ' + distText);
+      if (durText) summaryLineParts.push('Tijd: ' + durText);
+      if (costText) summaryLineParts.push('Kosten: ' + costText);
+      if (highlightsArr.length) summaryLineParts.push('Te zien: ' + highlightsArr.slice(0, 3).join(', '));
+      else if (whatToSee) summaryLineParts.push('Te zien: ' + whatToSee);
+
+      const routeStepsHtml = (diy && Array.isArray(diy.steps) && diy.steps.length)
+        ? '<div style="margin-top:8px;"><strong>Uitgebreide routestappen:</strong>' +
+          diy.steps.map(st => {
+            const stepMeta = [
+              st.time || '',
+              st.mode || '',
+              st.distanceKm ? (st.distanceKm + (String(st.distanceKm).toLowerCase().includes('km') ? '' : ' km')) : '',
+              st.durationMin ? ('looptijd/vervoer ca. ' + st.durationMin + ' min') : '',
+              st.stayMin ? ('bezoek ca. ' + st.stayMin + ' min') : '',
+              st.cost || ''
+            ].filter(Boolean).join(' · ');
+            return '<div class="diy-step">' +
+              '<strong>' + escapeHtml(st.step || '') + (st.step ? '. ' : '') + escapeHtml(st.title || '') + '</strong>' +
+              (stepMeta ? '<div class="muted" style="font-size:0.8rem;">' + escapeHtml(stepMeta) + '</div>' : '') +
+              (st.highlights ? '<div style="margin-top:2px;font-size:0.86rem;">' + escapeHtml(st.highlights) + '</div>' : '') +
+              '</div>';
+          }).join('') +
           '</div>'
         : '';
 
-      const whatToSee = ex.whatToSee || ex.description || (diy && diy.whatToSee) || '';
-      const whatToSeeHtml = whatToSee
-        ? '<p style="margin:6px 0 0 0;font-size:0.88rem;"><strong>Wat is er te zien:</strong> ' + escapeHtml(whatToSee) + '</p>'
-        : '';
+      const detailsBodyHtml =
+        '<div class="diy-box">' +
+          '<div style="display:flex;flex-wrap:wrap;gap:12px;font-size:0.86rem;margin-bottom:8px;">' +
+            (distText ? '<div><strong>Totale afstand:</strong> ' + distText + '</div>' : '') +
+            (durText ? '<div><strong>Geschatte tijd:</strong> ' + durText + '</div>' : '') +
+            (costText ? '<div><strong>Indicatie kosten:</strong> ' + costText + '</div>' : '') +
+          '</div>' +
+          (diy && diy.distanceSummary ? '<p style="margin:6px 0;"><strong>Route- &amp; afstandsverloop:</strong> ' + escapeHtml(diy.distanceSummary) + '</p>' : '') +
+          (diy && diy.startPoint ? '<p style="margin:6px 0;"><strong>Startpunt:</strong> ' + escapeHtml(diy.startPoint.name || '') + (diy.endPoint && diy.endPoint.name ? ' · <strong>Eindpunt:</strong> ' + escapeHtml(diy.endPoint.name) : '') + '</p>' : '') +
+          (whatToSee ? '<p style="margin:6px 0;"><strong>Wat is er te zien:</strong> ' + escapeHtml(whatToSee) + '</p>' : '') +
+          (highlightsArr.length
+            ? '<div style="margin:6px 0;"><strong>Hoogtepunten &amp; bezienswaardigheden:</strong><ul style="margin:4px 0 0 18px;padding:0;">' +
+              highlightsArr.map(h => '<li>' + escapeHtml(h) + '</li>').join('') +
+              '</ul></div>'
+            : '') +
+          routeStepsHtml +
+          (ex.diy ? '<p style="margin:8px 0 0 0;"><strong>Zelfstandige uitvoering &amp; tips:</strong> ' + escapeHtml(ex.diy) + '</p>' : '') +
+          '<p style="margin:8px 0 0 0;"><strong>Zelfstandig vs. tour/rederij:</strong> ' + escapeHtml(cruiseAdvice) + '</p>' +
+          (diy && diy.returnAdvice ? '<p style="margin:6px 0 0 0;"><strong>Terugreis:</strong> ' + escapeHtml(diy.returnAdvice) + '</p>' : '') +
+          (diy && Array.isArray(diy.prepChecklist) && diy.prepChecklist.length ? '<p style="margin:6px 0 0 0;"><strong>Voorbereiding:</strong> ' + escapeHtml(diy.prepChecklist.join(' · ')) + '</p>' : '') +
+          (diy && diy.emergencyFallback ? '<p style="margin:6px 0 0 0;"><strong>Alternatief / inkorten:</strong> ' + escapeHtml(diy.emergencyFallback) + '</p>' : '') +
+          (diy && diy.planB ? '<p style="margin:6px 0 0 0;"><strong>Plan B (weer):</strong> ' + escapeHtml(diy.planB) + '</p>' : '') +
+        '</div>';
 
-      const extraDiyDetails = diy ? (
-        (diy.distanceSummary ? '<p style="margin:6px 0 0 0;"><strong>Afstand &amp; verloop:</strong> ' + escapeHtml(diy.distanceSummary) + '</p>' : '') +
-        (diy.cruiseVsDiy ? '<p style="margin:6px 0 0 0;"><strong>Zelf doen vs. rederij:</strong> ' + escapeHtml(diy.cruiseVsDiy) + '</p>' : '') +
-        (Array.isArray(diy.highlights) && diy.highlights.length ? '<p style="margin:6px 0 0 0;"><strong>Bezienswaardigheden:</strong> ' + escapeHtml(diy.highlights.join(' · ')) + '</p>' : '') +
-        (Array.isArray(diy.prepChecklist) && diy.prepChecklist.length ? '<p style="margin:6px 0 0 0;"><strong>Voorbereiding &amp; tips:</strong> ' + escapeHtml(diy.prepChecklist.join(' · ')) + '</p>' : '') +
-        (diy.emergencyFallback ? '<p style="margin:6px 0 0 0;"><strong>Terugval / alternatief:</strong> ' + escapeHtml(diy.emergencyFallback) + '</p>' : '')
-      ) : '';
-
-      const enhancedDiyHtml = diy
-        ? diyHtml.replace('</div></details>', extraDiyDetails + '</div></details>')
-        : '';
+      const collapseLabel = isSelfGuided
+        ? 'Uitgebreide route, afstand, tijd & wat te zien (inklappen)'
+        : 'Uitgebreide beschrijving, route & wat te zien (inklappen)';
 
       return '<div class="card" style="box-shadow:none;margin-bottom:10px;">' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">' +
@@ -2670,12 +2776,14 @@
         '<button class="btn btn-sm btn-map-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">🗺️ Toon op kaart</button>' +
         '<button class="btn btn-primary btn-sm btn-link-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">+ Koppel aan Dag</button>' +
         '</div></div>' +
-        (ex.note ? '<p class="muted" style="margin:8px 0 0 0;">' + escapeHtml(ex.note) + '</p>' : '') +
-        whatToSeeHtml +
-        highlightsHtml +
-        cruiseAdviceHtml +
-        (ex.diy ? '<p style="margin:6px 0 0 0;font-size:0.86rem;"><strong>Zelfstandige route / toelichting:</strong> ' + escapeHtml(ex.diy) + '</p>' : '') +
-        enhancedDiyHtml +
+        '<p class="muted" style="margin:8px 0 2px 0;">' + escapeHtml(summaryParts.join(' — ')) + '</p>' +
+        (summaryLineParts.length
+          ? '<p class="muted" style="margin:0 0 6px 0;font-size:0.82rem;"><strong>Samenvatting:</strong> ' + escapeHtml(summaryLineParts.join(' · ')) + '</p>'
+          : '') +
+        '<details style="margin-top:6px;">' +
+        '<summary class="btn btn-sm" style="display:inline-flex;">' + escapeHtml(collapseLabel) + '</summary>' +
+        detailsBodyHtml +
+        '</details>' +
         '</div>';
     }).join('');
 
@@ -2990,7 +3098,7 @@
     const jsonStr = JSON.stringify(payload, null, 2);
     return [
       'Je bent een ervaren reis- en cruisespecialist.',
-      'Maak op basis van de onderstaande intake-JSON een complete, realistische en rustige reisplanning in geldige JSON (schemaVersion: "2.0") die direct kan worden geïmporteerd in mijn Cruise & Stedentrip Planner v3.2.',
+      'Maak op basis van de onderstaande intake-JSON een complete, realistische en rustige reisplanning in geldige JSON (schemaVersion: "2.0") die direct kan worden geïmporteerd in mijn Cruise & Stedentrip Planner v3.3.',
       '',
       'Belangrijke eisen:',
       '- Houd rekening met alle opgegeven interesses, budgetniveau, reistempo, vervoer, uitgesloten data en (bij cruise/combinatie) all-aboard buffer en rustige hutvoorkeur.',
