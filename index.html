@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v3.3.0</title>
+  <title>Cruise &amp; Stedentrip Planner v3.4.0</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -597,7 +597,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v3.3.0</span>
+      <span class="badge badge-version" id="versionBadge">v3.4.0</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -621,7 +621,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v3.3.0</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v3.4.0</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -751,6 +751,9 @@
         </select>
         <button class="btn btn-primary" type="submit">Toevoegen</button>
       </form>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <button class="btn btn-sm" id="btnAddDefaultPacking" type="button">+ Standaardpaklijst aanvullen</button>
+      </div>
       <div id="packingListWrap"></div>
     </div>
   </section>
@@ -834,7 +837,7 @@
 <div id="intakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
   <div class="modal" style="max-width:760px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v3.3)</h2>
+      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v3.4)</h2>
       <button class="btn btn-sm" id="btnCloseIntake" type="button">Sluiten</button>
     </div>
     <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 4</p>
@@ -1040,8 +1043,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '3.3.0';
-  const CACHE_VERSION = 'cst-planner-v3.3.0';
+  const APP_VERSION = '3.4.0';
+  const CACHE_VERSION = 'cst-planner-v3.4.0';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1221,6 +1224,42 @@
       return 'Maandag: controleer sluitingsdagen van musea (veel musea zijn maandag dicht).';
     }
     return null;
+  }
+
+  function getDefaultPackingList(tripType) {
+    const base = [
+      { category: 'Documenten & Geld', text: 'Geldig paspoort / ID-kaart' },
+      { category: 'Documenten & Geld', text: 'Zorgverzekeringspas & reisverzekeringsgegevens' },
+      { category: 'Documenten & Geld', text: 'Betaalpassen / creditcard' },
+      { category: 'Kleding & Schoenen', text: 'Comfortabele wandelschoenen' },
+      { category: 'Kleding & Schoenen', text: 'Regenjas of compacte paraplu' },
+      { category: 'Elektronica', text: 'Telefoon, oplader & powerbank' },
+      { category: 'Gezondheid & Overig', text: 'Persoonlijke medicatie & pleisters' }
+    ];
+    const cityExtra = [
+      { category: 'Kleding & Schoenen', text: 'Dagrugzak voor wandelingen & stad' },
+      { category: 'Documenten & Geld', text: 'Tickets voor musea / OV / excursies (offline opgeslagen)' }
+    ];
+    const cruiseExtra = [
+      { category: 'Documenten & Geld', text: 'Cruise-boardingpass, bagagelabels & hutnummer' },
+      { category: 'Documenten & Geld', text: 'Vlucht- en transfergegevens (heen- en terugreis)' },
+      { category: 'Cruise / Stedentrip Extra', text: 'Zwemkleding, slippers & zonnebril (dek / zwembad)' },
+      { category: 'Cruise / Stedentrip Extra', text: 'Nettere kleding voor diner / thema-avond' },
+      { category: 'Cruise / Stedentrip Extra', text: 'Lanyard / koordje voor boordkaart' },
+      { category: 'Cruise / Stedentrip Extra', text: 'Compacte dagtas voor havenexcursies' },
+      { category: 'Cruise / Stedentrip Extra', text: 'Eventueel magnetische haakjes voor in de hut' },
+      { category: 'Elektronica', text: 'Reisstekker (EU / US) voor in de hut' },
+      { category: 'Gezondheid & Overig', text: 'Middel tegen zeeziekte / wagenziekte' }
+    ];
+    let items = [...base];
+    if (tripType === 'cruise') items = items.concat(cruiseExtra);
+    else if (tripType === 'combo') items = items.concat(cityExtra, cruiseExtra);
+    else items = items.concat(cityExtra);
+    return items.map((it, idx) => ({
+      id: deterministicId('pk-' + tripType, it.category + '-' + it.text, idx),
+      category: it.category,
+      text: it.text
+    }));
   }
 
   /* ---------------- Preloaded Default Trips ---------------- */
@@ -1619,7 +1658,7 @@
       const trip = {
         schemaVersion: SCHEMA_VERSION,
         id: tripId,
-        type: raw.type === 'cruise' ? 'cruise' : 'city',
+        type: (raw.type === 'cruise' || raw.type === 'combo') ? raw.type : 'city',
         meta: {
           title: String(title),
           subtitle: meta.subtitle || raw.subtitle || '',
@@ -1628,7 +1667,19 @@
           weather: meta.weather || '',
           timezoneOffset: meta.timezoneOffset || '+01:00',
           allAboardBufferMin: Number(meta.allAboardBufferMin || raw.returnBuffer || 90),
-          boardingIso: meta.boardingIso || ''
+          boardingIso: meta.boardingIso || '',
+          boardingInfo: meta.boardingInfo || '',
+          ship: meta.ship || '',
+          region: meta.region || '',
+          cabinPreference: meta.cabinPreference || '',
+          seaDayPreference: meta.seaDayPreference || '',
+          travelers: meta.travelers || '',
+          budget: meta.budget || '',
+          pace: meta.pace || '',
+          transport: meta.transport || '',
+          planBPreference: meta.planBPreference || '',
+          interests: Array.isArray(meta.interests) ? meta.interests : [],
+          interestNotes: meta.interestNotes || ''
         },
         days: [],
         excursions: [],
@@ -1760,6 +1811,12 @@
             report.packingItems++;
           }
         });
+      }
+
+      if (!trip.packingList.length) {
+        trip.packingList = getDefaultPackingList(trip.type);
+        report.packingItems = trip.packingList.length;
+        report.warnings.push('Geen paklijst gevonden in JSON; standaardpaklijst voor ' + (trip.type === 'cruise' ? 'cruise' : (trip.type === 'combo' ? 'combinatiereis' : 'stedentrip')) + ' toegevoegd.');
       }
 
       if (!trip.days.length) report.warnings.push('Geen dagen gevonden in "' + title + '".');
@@ -2117,7 +2174,7 @@
 
     const trip = getActiveTrip();
     const cd = document.getElementById('countdownBadge');
-    if (trip && trip.type === 'cruise' && trip.meta.boardingIso) {
+    if (trip && (trip.type === 'cruise' || trip.type === 'combo') && trip.meta.boardingIso) {
       const diffMs = new Date(trip.meta.boardingIso).getTime() - Date.now();
       if (diffMs > 0) {
         const days = Math.floor(diffMs / 86400000);
@@ -3098,13 +3155,13 @@
     const jsonStr = JSON.stringify(payload, null, 2);
     return [
       'Je bent een ervaren reis- en cruisespecialist.',
-      'Maak op basis van de onderstaande intake-JSON een complete, realistische en rustige reisplanning in geldige JSON (schemaVersion: "2.0") die direct kan worden geïmporteerd in mijn Cruise & Stedentrip Planner v3.3.',
+      'Maak op basis van de onderstaande intake-JSON een complete, realistische en rustige reisplanning in geldige JSON (schemaVersion: "2.0") die direct kan worden geïmporteerd in mijn Cruise & Stedentrip Planner v3.4.',
       '',
       'Belangrijke eisen:',
       '- Houd rekening met alle opgegeven interesses, budgetniveau, reistempo, vervoer, uitgesloten data en (bij cruise/combinatie) all-aboard buffer en rustige hutvoorkeur.',
       '- Gebruik echte locaties met geldige lat/lng-coördinaten waar bekend, en een realistisch Plan B voor regen/slecht weer.',
       '- Lever minimaal 5 tot 8 concrete excursies en zelfstandige DIY-routes in excursions, uitgebreid uitgewerkt met: (1) afstand en geschatte duur, (2) duidelijke afweging of het zelf te doen is (te voet/OV/taxi) of beter via de cruisemaatschappij kan (cruiseVsDiy), (3) wat er te zien is (whatToSee) en concrete bezienswaardigheden/hoogtepunten (highlights), en (4) bij zelfstandige routes een uitgebreide diyGuide met start/eindpunt, genummerde stappen inclusief afstanden/tijden/highlights, terugreisadvies, Plan B en tips.',
-      '- Geef alleen geldige JSON terug met top-level velden: schemaVersion, id, type, meta, days (met planA, planB, planBText), excursions (inclusief diyGuide) en packingList.',
+      '- Geef alleen geldige JSON terug met top-level velden: schemaVersion, id, type, meta, days (met planA, planB, planBText), excursions (inclusief diyGuide) en packingList (met een complete paklijst passend bij het reistype, inclusief cruise-specifieke items bij cruise/combinatie).',
       '',
       'Intake-JSON:',
       '```json',
@@ -3327,6 +3384,26 @@
       });
     });
 
+    document.getElementById('btnAddDefaultPacking').addEventListener('click', async () => {
+      const trip = getActiveTrip();
+      if (!trip) return;
+      const defaults = getDefaultPackingList(trip.type);
+      const existingTexts = new Set((trip.packingList || []).map(it => String(it.text || '').trim().toLowerCase()));
+      let addedCount = 0;
+      trip.packingList = Array.isArray(trip.packingList) ? trip.packingList : [];
+      defaults.forEach(def => {
+        const key = String(def.text || '').trim().toLowerCase();
+        if (!existingTexts.has(key)) {
+          trip.packingList.push(def);
+          existingTexts.add(key);
+          addedCount++;
+        }
+      });
+      await saveTrip(trip);
+      showToast(addedCount > 0 ? (addedCount + ' standaarditems toegevoegd aan paklijst') : 'Alle standaarditems staan al op de paklijst');
+      renderPacking();
+    });
+
     document.getElementById('addPackingForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const txt = document.getElementById('newPackText').value.trim();
@@ -3474,7 +3551,7 @@
         }),
         days,
         excursions: [...payload.excursions],
-        packingList: [{ id: deterministicId('pk', 'id-kaart'), category: 'Documenten & Geld', text: 'Geldig paspoort / ID-kaart' }]
+        packingList: getDefaultPackingList(type)
       };
       State.trips.push(newTrip);
       await saveTrip(newTrip);
