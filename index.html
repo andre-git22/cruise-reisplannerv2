@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v3.5.0</title>
+  <title>Cruise &amp; Stedentrip Planner v3.6.0</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -597,7 +597,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v3.5.0</span>
+      <span class="badge badge-version" id="versionBadge">v3.6.0</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -621,7 +621,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v3.5.0</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v3.6.0</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -837,7 +837,7 @@
 <div id="intakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
   <div class="modal" style="max-width:760px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v3.5)</h2>
+      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v3.6)</h2>
       <button class="btn btn-sm" id="btnCloseIntake" type="button">Sluiten</button>
     </div>
     <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 4</p>
@@ -1043,8 +1043,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '3.5.0';
-  const CACHE_VERSION = 'cst-planner-v3.5.0';
+  const APP_VERSION = '3.6.0';
+  const CACHE_VERSION = 'cst-planner-v3.6.0';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -2617,6 +2617,54 @@
     return normTitle === normEx || normTitle.startsWith(normEx + ' ');
   }
 
+
+  function findBestDayForExcursion(trip, ex) {
+    if (!trip || !Array.isArray(trip.days) || !trip.days.length || !ex) return null;
+    if (ex.dayNumber) {
+      const byNum = trip.days.find(d => Number(d.dayNumber) === Number(ex.dayNumber));
+      if (byNum) return byNum;
+    }
+    if (ex.date) {
+      const byDate = trip.days.find(d => d.date === ex.date);
+      if (byDate) return byDate;
+    }
+    const text = (String(ex.name || '') + ' ' + String(ex.note || '') + ' ' + String(ex.port || '')).toLowerCase();
+    // 1. Match explicit "dag X" mention
+    const mDay = text.match(/\bdag\s+(\d{1,2})\b/);
+    if (mDay) {
+      const num = Number(mDay[1]);
+      const d = trip.days.find(day => Number(day.dayNumber) === num);
+      if (d) return d;
+    }
+    // 2. Match explicit port / city name prefix (e.g. "Helsinki: ...", "Riga: ...")
+    const portPrefix = String(ex.name || '').split(':')[0].trim().toLowerCase();
+    if (portPrefix.length >= 3 && !portPrefix.includes('zeedag')) {
+      const byPrefix = trip.days.find(d => {
+        const dt = String(d.title || '').toLowerCase();
+        return dt.includes(portPrefix);
+      });
+      if (byPrefix) return byPrefix;
+    }
+    // 3. Fallback: match any day title word (>= 4 chars) appearing in excursion name/note
+    const stopWords = new Set(['dag', 'met', 'van', 'voor', 'naar', 'over', 'door', 'stad', 'tour', 'haven', 'cruise', 'route', 'wandeling', 'bezoek', 'en', 'de', 'het', 'een']);
+    let bestDay = null;
+    let bestScore = 0;
+    trip.days.forEach(d => {
+      const dt = String(d.title || '').toLowerCase();
+      if (dt.includes('zeedag')) return;
+      const words = dt.split(/[^a-z0-9à-ÿ]+/).filter(w => w.length >= 4 && !stopWords.has(w));
+      let score = 0;
+      words.forEach(w => {
+        if (text.includes(w)) score += 1;
+      });
+      if (score > bestScore) {
+        bestScore = score;
+        bestDay = d;
+      }
+    });
+    return bestDay;
+  }
+
   function findExcursionPlannedDays(trip, ex) {
     if (!trip || !Array.isArray(trip.days) || !ex) return [];
     const matched = [];
@@ -2767,7 +2815,9 @@
       return;
     }
 
-    const dayOptions = trip.days.map(d => '<option value="' + escapeHtml(d.id) + '">Dag ' + escapeHtml(d.dayNumber) + (d.date ? ' (' + escapeHtml(d.date) + ')' : '') + '</option>').join('');
+    const buildDayOptions = (selectedDayId) => trip.days.map(d =>
+      '<option value="' + escapeHtml(d.id) + '"' + (d.id === selectedDayId ? ' selected' : '') + '>Dag ' + escapeHtml(d.dayNumber) + (d.date ? ' (' + escapeHtml(d.date) + ')' : '') + (d.title ? ' — ' + escapeHtml(String(d.title).slice(0, 22)) : '') + '</option>'
+    ).join('');
 
     listEl.innerHTML = filtered.map(ex => {
       const isSelfGuided = String(ex.type || '').toLowerCase().includes('zelfstandig') ||
@@ -2865,10 +2915,11 @@
         '<div><h3>' + escapeHtml(ex.name) + '</h3>' +
         '<span class="badge badge-accent">' + escapeHtml(ex.type) + '</span> ' +
         (ex.verdict && String(ex.verdict).trim().toLowerCase() !== String(ex.type || '').trim().toLowerCase() ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">' + escapeHtml(ex.verdict) + '</span> ' : '') +
+        (() => { const bd = findBestDayForExcursion(trip, ex); return bd ? '<span class="badge badge-ok">Passende dag: Dag ' + escapeHtml(bd.dayNumber) + '</span> ' : ''; })() +
         metaBadges.join(' ') +
         '</div>' +
         '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
-        '<select class="link-day-select" data-exc-id="' + escapeHtml(ex.id) + '" style="width:auto;margin:0;min-height:34px;padding:4px 8px;">' + dayOptions + '</select>' +
+        '<select class="link-day-select" data-exc-id="' + escapeHtml(ex.id) + '" style="width:auto;margin:0;min-height:34px;padding:4px 8px;max-width:230px;">' + buildDayOptions((findBestDayForExcursion(trip, ex) || {}).id) + '</select>' +
         '<button class="btn btn-sm btn-map-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">🗺️ Toon op kaart</button>' +
         '<button class="btn btn-primary btn-sm btn-link-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">+ Koppel aan Dag</button>' +
         '</div></div>' +
@@ -2898,6 +2949,9 @@
         const day = trip.days.find(d => d.id === sel.value);
         const ex = trip.excursions.find(e => e.id === excId);
         if (!day || !ex) return;
+        if (String(day.title || '').toLowerCase().includes('zeedag')) {
+          showToast('Let op: "' + day.title + '" is een zeedag — controleer of dit de juiste haven is!');
+        }
         day.planA = Array.isArray(day.planA) ? day.planA : [];
         const slotId = deterministicId(day.id + '-exc', ex.name);
         const alreadyPlannedDays = findExcursionPlannedDays(trip, ex);
@@ -3194,7 +3248,7 @@
     const jsonStr = JSON.stringify(payload, null, 2);
     return [
       'Je bent een ervaren reis- en cruisespecialist.',
-      'Maak op basis van de onderstaande intake-JSON een complete, realistische en rustige reisplanning in geldige JSON (schemaVersion: "2.0") die direct kan worden geïmporteerd in mijn Cruise & Stedentrip Planner v3.5.',
+      'Maak op basis van de onderstaande intake-JSON een complete, realistische en rustige reisplanning in geldige JSON (schemaVersion: "2.0") die direct kan worden geïmporteerd in mijn Cruise & Stedentrip Planner v3.6.',
       '',
       'Belangrijke eisen:',
       '- Houd rekening met alle opgegeven interesses, budgetniveau, reistempo, vervoer, uitgesloten data en (bij cruise/combinatie) all-aboard buffer en rustige hutvoorkeur.',
