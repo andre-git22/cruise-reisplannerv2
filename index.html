@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v3.1.0</title>
+  <title>Cruise &amp; Stedentrip Planner v3.2.0</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -597,7 +597,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v3.1.0</span>
+      <span class="badge badge-version" id="versionBadge">v3.2.0</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -621,7 +621,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v3.1.0</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v3.2.0</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -814,11 +814,27 @@
   </div>
 </nav>
 
+<!-- Excursion Route Map Modal -->
+<div id="excursionMapModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="excursionMapTitle">
+  <div class="modal" style="max-width:740px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+      <div>
+        <h2 id="excursionMapTitle" style="margin:0;">Excursieroute op kaart</h2>
+        <p class="muted" id="excursionMapSubtitle" style="margin:2px 0 0 0;"></p>
+      </div>
+      <button class="btn btn-sm" id="btnCloseExcursionMap" type="button">Sluiten</button>
+    </div>
+    <div id="excursionMapContainer" class="map-container" style="height:360px;"></div>
+    <p class="muted" id="excursionMapCaption" style="margin:8px 0 0 0;"></p>
+    <div id="excursionMapStopsList" style="margin-top:10px;"></div>
+  </div>
+</div>
+
 <!-- Intake Wizard Modal -->
 <div id="intakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
   <div class="modal" style="max-width:760px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v3.1)</h2>
+      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v3.2)</h2>
       <button class="btn btn-sm" id="btnCloseIntake" type="button">Sluiten</button>
     </div>
     <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 4</p>
@@ -1024,8 +1040,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '3.1.0';
-  const CACHE_VERSION = 'cst-planner-v3.1.0';
+  const APP_VERSION = '3.2.0';
+  const CACHE_VERSION = 'cst-planner-v3.2.0';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1513,7 +1529,7 @@
     showToast._t = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
-  /* ---------------- Merge Helpers (v3.1.0) ---------------- */
+  /* ---------------- Merge Helpers (v3.2.0) ---------------- */
   function mergeArrayById(existingArr, incomingArr) {
     const map = new Map();
     (Array.isArray(existingArr) ? existingArr : []).forEach(item => {
@@ -1568,7 +1584,7 @@
     });
   }
 
-  /* ---------------- Import Adapter (v3.1.0) ---------------- */
+  /* ---------------- Import Adapter (v3.2.0) ---------------- */
   function normalizeImportedTrip(rawInput) {
     let source = rawInput;
     let incomingUserStates = {};
@@ -1631,11 +1647,14 @@
           name: String(name),
           type: ex.type || ex.verdict || ex.rec || 'Zelfstandig',
           status: ex.status || (ex.verdict ? 'Vergelijking' : 'Gepland'),
-          totalDistanceKm: ex.totalDistanceKm || ex.distanceKm || ex.afstandKm || null,
+          totalDistanceKm: ex.totalDistanceKm || ex.distanceKm || ex.afstandKm || ex.distance || null,
           totalDuration: ex.totalDuration || ex.duration || ex.duur || '',
           estimatedCost: ex.estimatedCost || ex.cost || ex.prijs || ex.diyMeta || '',
           verdict: ex.verdict || '',
-          note: ex.note || ex.verdictNote || ex.diff || ex.recMeta || ex.description || '',
+          note: ex.note || ex.verdictNote || ex.diff || ex.recMeta || '',
+          whatToSee: ex.whatToSee || ex.description || ex.summary || '',
+          highlights: Array.isArray(ex.highlights) ? ex.highlights : (Array.isArray(ex.sights) ? ex.sights : []),
+          cruiseVsDiy: ex.cruiseVsDiy || ex.shipVsDiy || ex.advice || '',
           diy: ex.diy || '',
           rec: ex.rec || '',
           diyGuide: ex.diyGuide || null
@@ -1956,6 +1975,104 @@
         }).join('') +
         '</div>';
     }
+  }
+
+  function getExcursionMapPoints(ex) {
+    const pts = [];
+    if (!ex) return pts;
+    const diy = ex.diyGuide;
+    if (diy && diy.startPoint) {
+      const sLat = parseValidCoord(diy.startPoint.lat);
+      const sLng = parseValidCoord(diy.startPoint.lng);
+      if (sLat !== null && sLng !== null) {
+        pts.push({
+          title: 'Start: ' + (diy.startPoint.name || ex.name),
+          location: diy.startPoint.name || ex.name,
+          lat: sLat,
+          lng: sLng,
+          mode: 'walk',
+          time: ''
+        });
+      }
+    }
+    if (diy && Array.isArray(diy.steps)) {
+      diy.steps.forEach((st, idx) => {
+        const stLat = parseValidCoord(st.lat);
+        const stLng = parseValidCoord(st.lng);
+        const fallbackCoords = lookupCoords((st.title || '') + ' ' + (st.highlights || ''), null);
+        const lat = stLat !== null ? stLat : (fallbackCoords ? fallbackCoords[0] : null);
+        const lng = stLng !== null ? stLng : (fallbackCoords ? fallbackCoords[1] : null);
+        if (lat !== null && lng !== null) {
+          pts.push({
+            title: (st.step || (idx + 1)) + '. ' + (st.title || 'Stap'),
+            location: st.title || ex.name,
+            lat,
+            lng,
+            mode: String(st.mode || '').toLowerCase().includes('bus') || String(st.mode || '').toLowerCase().includes('trein') || String(st.mode || '').toLowerCase().includes('ov') ? 'ov' : 'walk',
+            time: st.time || ''
+          });
+        }
+      });
+    }
+    if (diy && diy.endPoint) {
+      const eLat = parseValidCoord(diy.endPoint.lat);
+      const eLng = parseValidCoord(diy.endPoint.lng);
+      if (eLat !== null && eLng !== null) {
+        const alreadyLast = pts.length && Math.abs(pts[pts.length - 1].lat - eLat) < 0.0005 && Math.abs(pts[pts.length - 1].lng - eLng) < 0.0005;
+        if (!alreadyLast) {
+          pts.push({
+            title: 'Eind: ' + (diy.endPoint.name || ex.name),
+            location: diy.endPoint.name || ex.name,
+            lat: eLat,
+            lng: eLng,
+            mode: 'walk',
+            time: ''
+          });
+        }
+      }
+    }
+    if (!pts.length) {
+      const fallback = lookupCoords(ex.name + ' ' + (ex.note || ''), null);
+      if (fallback) {
+        pts.push({
+          title: ex.name,
+          location: ex.name,
+          lat: fallback[0],
+          lng: fallback[1],
+          mode: String(ex.type || '').toLowerCase().includes('trein') || String(ex.type || '').toLowerCase().includes('bus') ? 'ov' : 'walk',
+          time: ''
+        });
+      }
+    }
+    return pts;
+  }
+
+  function openExcursionMap(ex) {
+    if (!ex) return;
+    const modal = document.getElementById('excursionMapModal');
+    const titleEl = document.getElementById('excursionMapTitle');
+    const subEl = document.getElementById('excursionMapSubtitle');
+    const container = document.getElementById('excursionMapContainer');
+    const captionEl = document.getElementById('excursionMapCaption');
+    const listEl = document.getElementById('excursionMapStopsList');
+    if (!modal || !container) return;
+
+    titleEl.textContent = ex.name;
+    subEl.textContent = [ex.type, ex.totalDistanceKm ? (ex.totalDistanceKm + (String(ex.totalDistanceKm).toLowerCase().includes('km') ? '' : ' km')) : '', ex.totalDuration].filter(Boolean).join(' · ');
+    modal.classList.add('open');
+
+    const pts = getExcursionMapPoints(ex);
+    if (!pts.length) {
+      const appleUrl = buildAppleMapsUrl(null, null, 'walk', ex.name);
+      container.innerHTML = '<div style="padding:28px;text-align:center;color:#5b6b79;">Geen exacte coördinaten beschikbaar voor deze excursie.<br><br>' +
+        (appleUrl ? '<a class="btn btn-primary btn-sm" href="' + escapeHtml(appleUrl) + '" target="_blank" rel="noopener">Zoek in Apple Kaarten</a>' : '') +
+        '</div>';
+      captionEl.textContent = '';
+      listEl.innerHTML = '';
+      return;
+    }
+
+    renderSvgMap(container, pts, captionEl, listEl);
   }
 
   function renderMapForActiveDayOnly() {
@@ -2497,22 +2614,78 @@
         '</div></details>'
       ) : '';
 
+      const metaBadges = [];
+      if (ex.totalDistanceKm !== null && ex.totalDistanceKm !== undefined && ex.totalDistanceKm !== '') {
+        metaBadges.push('<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Afstand: ' + escapeHtml(ex.totalDistanceKm) + (String(ex.totalDistanceKm).toLowerCase().includes('km') ? '' : ' km') + '</span>');
+      }
+      if (ex.totalDuration) {
+        metaBadges.push('<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Duur: ' + escapeHtml(ex.totalDuration) + '</span>');
+      }
+      if (ex.estimatedCost) {
+        metaBadges.push('<span class="badge badge-ok">' + escapeHtml(ex.estimatedCost) + '</span>');
+      }
+
+      const highlightsArr = Array.isArray(ex.highlights)
+        ? ex.highlights
+        : (Array.isArray(diy && diy.highlights) ? diy.highlights : []);
+      const highlightsHtml = highlightsArr.length
+        ? '<div style="margin-top:8px;font-size:0.86rem;"><strong>Bezienswaardigheden &amp; hoogtepunten:</strong><ul style="margin:4px 0 0 18px;padding:0;">' +
+          highlightsArr.map(h => '<li>' + escapeHtml(h) + '</li>').join('') +
+          '</ul></div>'
+        : '';
+
+      const cruiseAdvice = ex.cruiseVsDiy || ex.shipVsDiy || ex.advice || '';
+      const cruiseAdviceHtml = cruiseAdvice
+        ? '<div class="diy-box" style="margin-top:8px;background:#f4f9fc;border-color:#c9dfee;">' +
+          '<strong>Zelf doen vs. rederij-excursie:</strong> ' + escapeHtml(cruiseAdvice) +
+          '</div>'
+        : '';
+
+      const whatToSee = ex.whatToSee || ex.description || (diy && diy.whatToSee) || '';
+      const whatToSeeHtml = whatToSee
+        ? '<p style="margin:6px 0 0 0;font-size:0.88rem;"><strong>Wat is er te zien:</strong> ' + escapeHtml(whatToSee) + '</p>'
+        : '';
+
+      const extraDiyDetails = diy ? (
+        (diy.distanceSummary ? '<p style="margin:6px 0 0 0;"><strong>Afstand &amp; verloop:</strong> ' + escapeHtml(diy.distanceSummary) + '</p>' : '') +
+        (diy.cruiseVsDiy ? '<p style="margin:6px 0 0 0;"><strong>Zelf doen vs. rederij:</strong> ' + escapeHtml(diy.cruiseVsDiy) + '</p>' : '') +
+        (Array.isArray(diy.highlights) && diy.highlights.length ? '<p style="margin:6px 0 0 0;"><strong>Bezienswaardigheden:</strong> ' + escapeHtml(diy.highlights.join(' · ')) + '</p>' : '') +
+        (Array.isArray(diy.prepChecklist) && diy.prepChecklist.length ? '<p style="margin:6px 0 0 0;"><strong>Voorbereiding &amp; tips:</strong> ' + escapeHtml(diy.prepChecklist.join(' · ')) + '</p>' : '') +
+        (diy.emergencyFallback ? '<p style="margin:6px 0 0 0;"><strong>Terugval / alternatief:</strong> ' + escapeHtml(diy.emergencyFallback) + '</p>' : '')
+      ) : '';
+
+      const enhancedDiyHtml = diy
+        ? diyHtml.replace('</div></details>', extraDiyDetails + '</div></details>')
+        : '';
+
       return '<div class="card" style="box-shadow:none;margin-bottom:10px;">' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">' +
         '<div><h3>' + escapeHtml(ex.name) + '</h3>' +
         '<span class="badge badge-accent">' + escapeHtml(ex.type) + '</span> ' +
-        (ex.estimatedCost ? '<span class="badge badge-ok">' + escapeHtml(ex.estimatedCost) + '</span> ' : '') +
-        (ex.totalDuration ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">' + escapeHtml(ex.totalDuration) + '</span>' : '') +
+        (ex.verdict ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">' + escapeHtml(ex.verdict) + '</span> ' : '') +
+        metaBadges.join(' ') +
         '</div>' +
         '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
         '<select class="link-day-select" data-exc-id="' + escapeHtml(ex.id) + '" style="width:auto;margin:0;min-height:34px;padding:4px 8px;">' + dayOptions + '</select>' +
+        '<button class="btn btn-sm btn-map-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">🗺️ Toon op kaart</button>' +
         '<button class="btn btn-primary btn-sm btn-link-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">+ Koppel aan Dag</button>' +
         '</div></div>' +
         (ex.note ? '<p class="muted" style="margin:8px 0 0 0;">' + escapeHtml(ex.note) + '</p>' : '') +
-        (ex.diy ? '<p style="margin:4px 0 0 0;font-size:0.86rem;"><strong>Zelfstandig:</strong> ' + escapeHtml(ex.diy) + '</p>' : '') +
-        diyHtml +
+        whatToSeeHtml +
+        highlightsHtml +
+        cruiseAdviceHtml +
+        (ex.diy ? '<p style="margin:6px 0 0 0;font-size:0.86rem;"><strong>Zelfstandige route / toelichting:</strong> ' + escapeHtml(ex.diy) + '</p>' : '') +
+        enhancedDiyHtml +
         '</div>';
     }).join('');
+
+    listEl.querySelectorAll('.btn-map-exc').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const excId = btn.dataset.excId;
+        const ex = (trip.excursions || []).find(e => e.id === excId);
+        if (ex) openExcursionMap(ex);
+      });
+    });
 
     listEl.querySelectorAll('.btn-link-exc').forEach(btn => {
       btn.addEventListener('click', async () => {
@@ -2733,7 +2906,7 @@
     updateBackupStatusUI();
   }
 
-  /* ---------------- Intake Wizard (v3.1) ---------------- */
+  /* ---------------- Intake Wizard (v3.2) ---------------- */
   const INTAKE_INTERESTS = [
     'Wandelen & natuur',
     'Cultuur & musea',
@@ -2817,12 +2990,12 @@
     const jsonStr = JSON.stringify(payload, null, 2);
     return [
       'Je bent een ervaren reis- en cruisespecialist.',
-      'Maak op basis van de onderstaande intake-JSON een complete, realistische en rustige reisplanning in geldige JSON (schemaVersion: "2.0") die direct kan worden geïmporteerd in mijn Cruise & Stedentrip Planner v3.1.',
+      'Maak op basis van de onderstaande intake-JSON een complete, realistische en rustige reisplanning in geldige JSON (schemaVersion: "2.0") die direct kan worden geïmporteerd in mijn Cruise & Stedentrip Planner v3.2.',
       '',
       'Belangrijke eisen:',
       '- Houd rekening met alle opgegeven interesses, budgetniveau, reistempo, vervoer, uitgesloten data en (bij cruise/combinatie) all-aboard buffer en rustige hutvoorkeur.',
       '- Gebruik echte locaties met geldige lat/lng-coördinaten waar bekend, en een realistisch Plan B voor regen/slecht weer.',
-      '- Lever minimaal 5 tot 8 concrete excursies en zelfstandige DIY-routes in excursions (inclusief diyGuide met stappen, afstand, duur en terugreis), passend bij de bestemming en interesses.',
+      '- Lever minimaal 5 tot 8 concrete excursies en zelfstandige DIY-routes in excursions, uitgebreid uitgewerkt met: (1) afstand en geschatte duur, (2) duidelijke afweging of het zelf te doen is (te voet/OV/taxi) of beter via de cruisemaatschappij kan (cruiseVsDiy), (3) wat er te zien is (whatToSee) en concrete bezienswaardigheden/hoogtepunten (highlights), en (4) bij zelfstandige routes een uitgebreide diyGuide met start/eindpunt, genummerde stappen inclusief afstanden/tijden/highlights, terugreisadvies, Plan B en tips.',
       '- Geef alleen geldige JSON terug met top-level velden: schemaVersion, id, type, meta, days (met planA, planB, planBText), excursions (inclusief diyGuide) en packingList.',
       '',
       'Intake-JSON:',
@@ -2881,7 +3054,7 @@
     });
   }
 
-  /* ---------------- Import Handling (v3.1.0 true merge) ---------------- */
+  /* ---------------- Import Handling (v3.2.0 true merge) ---------------- */
   async function handleJsonImport(text) {
     let parsed;
     try {
@@ -3062,6 +3235,16 @@
     document.getElementById('btnNewTripHeader').addEventListener('click', openIntake);
     document.getElementById('btnNewTripManage').addEventListener('click', openIntake);
     document.getElementById('btnCloseIntake').addEventListener('click', () => document.getElementById('intakeModal').classList.remove('open'));
+    const btnCloseExcMap = document.getElementById('btnCloseExcursionMap');
+    if (btnCloseExcMap) {
+      btnCloseExcMap.addEventListener('click', () => document.getElementById('excursionMapModal').classList.remove('open'));
+    }
+    const excMapModalEl = document.getElementById('excursionMapModal');
+    if (excMapModalEl) {
+      excMapModalEl.addEventListener('click', (e) => {
+        if (e.target === excMapModalEl) excMapModalEl.classList.remove('open');
+      });
+    }
     document.getElementById('btnIntakePrev').addEventListener('click', () => { State.intakeStep = Math.max(1, State.intakeStep - 1); updateIntakeUI(); });
     document.getElementById('btnIntakeNext').addEventListener('click', () => { State.intakeStep = Math.min(4, State.intakeStep + 1); updateIntakeUI(); });
     document.getElementById('inType').addEventListener('change', updateIntakeUI);
