@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v3.6.0</title>
+  <title>Cruise &amp; Stedentrip Planner v3.8.0</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -597,7 +597,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v3.6.0</span>
+      <span class="badge badge-version" id="versionBadge">v3.8.0</span>
       <span class="badge badge-online" id="onlineBadge">Online</span>
     </div>
     <div class="header-controls">
@@ -621,7 +621,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v3.6.0</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v3.8.0</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -837,7 +837,7 @@
 <div id="intakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
   <div class="modal" style="max-width:760px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v3.6)</h2>
+      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v3.8)</h2>
       <button class="btn btn-sm" id="btnCloseIntake" type="button">Sluiten</button>
     </div>
     <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 4</p>
@@ -1043,8 +1043,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '3.6.0';
-  const CACHE_VERSION = 'cst-planner-v3.6.0';
+  const APP_VERSION = '3.8.0';
+  const CACHE_VERSION = 'cst-planner-v3.8.0';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -2318,6 +2318,31 @@
     const plan = us.planChoice[day.id] || 'A';
     const slots = plan === 'B' ? (Array.isArray(day.planB) ? day.planB : []) : (Array.isArray(day.planA) ? day.planA : []);
     const holidayNotice = getHolidayNotice(day.date);
+    let allAboardCountdownHtml = '';
+    if (day.allAboard) {
+      const aaMinCd = parseTimeToMinutes(day.allAboard);
+      const bufCd = Number(trip.meta.allAboardBufferMin || 90);
+      if (aaMinCd !== null) {
+        const safeMin = Math.max(0, aaMinCd - bufCd);
+        const safeH = String(Math.floor(safeMin / 60)).padStart(2, '0');
+        const safeM = String(safeMin % 60).padStart(2, '0');
+        if (day.date === todayIso) {
+          const nowDate = new Date();
+          const nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
+          const diffSafe = safeMin - nowMin;
+          if (diffSafe > 0) {
+            const hh = Math.floor(diffSafe / 60);
+            const mm = diffSafe % 60;
+            allAboardCountdownHtml = '<span class="badge badge-ok">Terugkeermarge: ' + safeH + ':' + safeM + ' (nog ' + hh + 'u ' + mm + 'm)</span>';
+          } else {
+            allAboardCountdownHtml = '<span class="badge badge-warn" style="border-color:#b03a2e;color:#78281f;background:#fdedec;">Veilige terugkeermarge (' + safeH + ':' + safeM + ') verstreken!</span>';
+          }
+        } else {
+          allAboardCountdownHtml = '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Veilige terugkeer: ' + safeH + ':' + safeM + '</span>';
+        }
+      }
+    }
+
     let allAboardWarn = null;
     if (day.allAboard && slots.length) {
       const aaMin = parseTimeToMinutes(day.allAboard);
@@ -2376,7 +2401,13 @@
               (exDiy && Array.isArray(exDiy.steps) && exDiy.steps.length ? '<div style="margin:6px 0;"><strong>Routestappen:</strong>' + exDiy.steps.map(st => '<div class="diy-step"><strong>' + escapeHtml(st.step || '') + (st.step ? '. ' : '') + escapeHtml(st.title || '') + '</strong>' + (st.highlights ? '<div class="muted" style="font-size:0.82rem;">' + escapeHtml(st.highlights) + '</div>' : '') + '</div>').join('') + '</div>' : '') +
               (exDiy && exDiy.returnAdvice ? '<p style="margin:4px 0;"><strong>Terugreis:</strong> ' + escapeHtml(exDiy.returnAdvice) + '</p>' : '') +
               (exDiy && exDiy.planB ? '<p style="margin:4px 0;"><strong>Plan B:</strong> ' + escapeHtml(exDiy.planB) + '</p>' : '') +
-              '<div style="margin-top:6px;"><button class="btn btn-sm btn-map-exc-day" data-exc-id="' + escapeHtml(matchedExc.id) + '" type="button">🗺️ Excursieroute op kaart</button></div>' +
+              (exDiy && exDiy.startPoint ? '<p style="margin:4px 0;"><strong>Startpunt:</strong> ' + escapeHtml(exDiy.startPoint.name || '') + (exDiy.endPoint && exDiy.endPoint.name ? ' · <strong>Eindpunt:</strong> ' + escapeHtml(exDiy.endPoint.name) : '') + '</p>' : '') +
+              (exDiy && Array.isArray(exDiy.prepChecklist) && exDiy.prepChecklist.length ? '<p style="margin:4px 0;"><strong>Voorbereiding:</strong> ' + escapeHtml(exDiy.prepChecklist.join(' · ')) + '</p>' : '') +
+              (exDiy && exDiy.emergencyFallback ? '<p style="margin:4px 0;"><strong>Alternatief / inkorten:</strong> ' + escapeHtml(exDiy.emergencyFallback) + '</p>' : '') +
+              '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">' +
+                '<button class="btn btn-sm btn-map-exc-day" data-exc-id="' + escapeHtml(matchedExc.id) + '" type="button">🗺️ Excursieroute op kaart</button>' +
+                '<button class="btn btn-primary btn-sm btn-open-exc-tab" data-exc-id="' + escapeHtml(matchedExc.id) + '" type="button">Open uitgebreide excursie-info →</button>' +
+              '</div>' +
               '</div></details>';
           })() +
           '<div class="slot-actions">' +
@@ -2385,6 +2416,19 @@
           '<button class="btn btn-sm btn-move-slot" data-slot-id="' + escapeHtml(s.id) + '" data-dir="down" data-plan="' + escapeHtml(plan) + '" type="button" title="Omlaag">↓</button>' +
           '<button class="btn btn-sm btn-danger btn-remove-slot" data-slot-id="' + escapeHtml(s.id) + '" data-plan="' + escapeHtml(plan) + '" type="button">Verwijder</button>' +
           '</div>' +
+          '<details style="margin-top:6px;">' +
+            '<summary class="muted" style="cursor:pointer;font-size:0.8rem;font-weight:600;">Bewerk tijd, haven/locatie of notitie</summary>' +
+            '<form class="diy-box btn-edit-slot-form" data-slot-id="' + escapeHtml(s.id) + '" data-plan="' + escapeHtml(plan) + '" style="margin-top:6px;padding:10px;">' +
+              '<div class="form-grid">' +
+                '<div><label>Tijd</label><input type="text" name="time" value="' + escapeHtml(s.time || '') + '" placeholder="bijv. 10:00"></div>' +
+                '<div><label>Titel / Havennaam</label><input type="text" name="title" value="' + escapeHtml(s.title || '') + '" required></div>' +
+                '<div><label>Locatie</label><input type="text" name="location" value="' + escapeHtml(s.location || '') + '"></div>' +
+              '</div>' +
+              '<label>Notitie / beschrijving</label>' +
+              '<input type="text" name="description" value="' + escapeHtml(s.description || '') + '">' +
+              '<button class="btn btn-primary btn-sm" type="submit">Opslaan</button>' +
+            '</form>' +
+          '</details>' +
           '</div>';
       }).join('');
     }
@@ -2395,6 +2439,7 @@
       (day.date ? '<span class="badge badge-accent">' + escapeHtml(day.date) + '</span>' : '') +
       (day.distance ? '<span class="badge badge-ok">' + escapeHtml(day.distance) + '</span>' : '') +
       (day.allAboard ? '<span class="badge badge-warn">All-aboard: ' + escapeHtml(day.allAboard) + ' (buffer ' + escapeHtml(trip.meta.allAboardBufferMin) + ' min)</span>' : '') +
+      allAboardCountdownHtml +
       '<span class="badge badge-accent" id="weatherBadgeDay">Weer laden...</span>' +
       (day.date === todayIso ? '<span class="badge badge-ok">Vandaag</span>' : '') +
       '</div>' +
@@ -2457,6 +2502,14 @@
       });
     });
 
+    wrap.querySelectorAll('.btn-open-exc-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const excId = btn.dataset.excId;
+        State.focusExcursionId = excId;
+        switchTab('excursies');
+      });
+    });
+
     wrap.querySelectorAll('.btn-move-slot').forEach(btn => {
       btn.addEventListener('click', async () => {
         const slotId = btn.dataset.slotId;
@@ -2471,6 +2524,24 @@
         arr[idx] = arr[target];
         arr[target] = tmp;
         await saveTrip(trip);
+        renderDayPlan();
+      });
+    });
+
+    wrap.querySelectorAll('.btn-edit-slot-form').forEach(form => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const slotId = form.dataset.slotId;
+        const pKey = form.dataset.plan === 'B' ? 'planB' : 'planA';
+        const arr = Array.isArray(day[pKey]) ? day[pKey] : [];
+        const item = arr.find(it => it.id === slotId);
+        if (!item) return;
+        item.time = form.elements.time.value.trim();
+        item.title = form.elements.title.value.trim() || item.title;
+        item.location = form.elements.location.value.trim();
+        item.description = form.elements.description.value.trim();
+        await saveTrip(trip);
+        showToast('Stop bijgewerkt');
         renderDayPlan();
       });
     });
@@ -2919,7 +2990,8 @@
         metaBadges.join(' ') +
         '</div>' +
         '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
-        '<select class="link-day-select" data-exc-id="' + escapeHtml(ex.id) + '" style="width:auto;margin:0;min-height:34px;padding:4px 8px;max-width:230px;">' + buildDayOptions((findBestDayForExcursion(trip, ex) || {}).id) + '</select>' +
+        '<select class="link-day-select" data-exc-id="' + escapeHtml(ex.id) + '" style="width:auto;margin:0;min-height:34px;padding:4px 8px;max-width:210px;">' + buildDayOptions((findBestDayForExcursion(trip, ex) || {}).id) + '</select>' +
+        '<select class="link-plan-select" data-exc-id="' + escapeHtml(ex.id) + '" style="width:auto;margin:0;min-height:34px;padding:4px 8px;"><option value="A">Plan A</option><option value="B">Plan B</option></select>' +
         '<button class="btn btn-sm btn-map-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">🗺️ Toon op kaart</button>' +
         '<button class="btn btn-primary btn-sm btn-link-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">+ Koppel aan Dag</button>' +
         '</div></div>' +
@@ -2946,16 +3018,19 @@
       btn.addEventListener('click', async () => {
         const excId = btn.dataset.excId;
         const sel = listEl.querySelector('.link-day-select[data-exc-id="' + excId + '"]');
+        const planSel = listEl.querySelector('.link-plan-select[data-exc-id="' + excId + '"]');
+        const targetPlan = (planSel && planSel.value === 'B') ? 'B' : 'A';
+        const targetKey = targetPlan === 'B' ? 'planB' : 'planA';
         const day = trip.days.find(d => d.id === sel.value);
         const ex = trip.excursions.find(e => e.id === excId);
         if (!day || !ex) return;
         if (String(day.title || '').toLowerCase().includes('zeedag')) {
           showToast('Let op: "' + day.title + '" is een zeedag — controleer of dit de juiste haven is!');
         }
-        day.planA = Array.isArray(day.planA) ? day.planA : [];
-        const slotId = deterministicId(day.id + '-exc', ex.name);
+        day[targetKey] = Array.isArray(day[targetKey]) ? day[targetKey] : [];
+        const slotId = deterministicId(day.id + '-exc-' + targetPlan.toLowerCase(), ex.name);
         const alreadyPlannedDays = findExcursionPlannedDays(trip, ex);
-        const alreadyExists = alreadyPlannedDays.length > 0 || day.planA.some(item => item.id === slotId || isSameExcursionSlot(item, ex));
+        const alreadyExists = alreadyPlannedDays.length > 0 || day[targetKey].some(item => item.id === slotId || isSameExcursionSlot(item, ex));
         if (alreadyExists) {
           const dayLabels = alreadyPlannedDays.map(d => 'Dag ' + d.dayNumber).join(', ') || ('Dag ' + day.dayNumber);
           showToast('"' + ex.name + '" is al gepland op ' + dayLabels);
@@ -2963,7 +3038,7 @@
           const coords = ex.diyGuide && ex.diyGuide.startPoint
             ? [ex.diyGuide.startPoint.lat, ex.diyGuide.startPoint.lng]
             : lookupCoords(ex.name, null);
-          day.planA.push({
+          day[targetKey].push({
             id: slotId,
             excursionId: ex.id,
             time: '10:00',
@@ -2976,10 +3051,11 @@
             cost: ex.estimatedCost || ''
           });
           await saveTrip(trip);
-          showToast('"' + ex.name + '" gekoppeld aan Dag ' + day.dayNumber);
+          showToast('"' + ex.name + '" gekoppeld aan Dag ' + day.dayNumber + ' (Plan ' + targetPlan + ')');
         }
         const us = getUserState(trip.id);
         us.activeDayId = day.id;
+        us.planChoice[day.id] = targetPlan;
         await saveUserState(trip.id);
         switchTab('dagplan');
       });
@@ -2987,13 +3063,56 @@
 
     const linkedList = all.filter(ex => isExcursionLinkedToAnyDay(trip, ex));
     if (linkedList.length) {
-      const linkedHtml = '<details style="margin-top:14px;"><summary class="btn btn-sm" style="display:inline-flex;">Reeds gekoppelde excursies (' + linkedList.length + ')</summary><div class="diy-box">' +
+      const focusId = State.focusExcursionId || null;
+      const shouldOpenLinked = Boolean(focusId && linkedList.some(ex => ex.id === focusId));
+      const linkedHtml = '<details id="linkedExcursionsDetails" style="margin-top:14px;"' + (shouldOpenLinked ? ' open' : '') + '>' +
+        '<summary class="btn btn-sm" style="display:inline-flex;">Reeds gekoppelde excursies (' + linkedList.length + ')</summary>' +
+        '<div class="diy-box">' +
         linkedList.map(ex => {
           const matchedDays = findExcursionPlannedDays(trip, ex).map(d => 'Dag ' + d.dayNumber).join(', ');
-          return '<div class="diy-step"><strong>' + escapeHtml(ex.name) + '</strong> <span class="muted">→ gekoppeld aan ' + escapeHtml(matchedDays || 'dagplan') + '</span></div>';
+          const isFocus = focusId === ex.id;
+          const diy = ex.diyGuide || buildFallbackDiyGuide(ex, trip);
+          const distRaw = (ex.totalDistanceKm !== null && ex.totalDistanceKm !== undefined && ex.totalDistanceKm !== '')
+            ? (String(ex.totalDistanceKm) + (String(ex.totalDistanceKm).toLowerCase().includes('km') ? '' : ' km'))
+            : '';
+          const metaParts = [distRaw ? ('Afstand: ' + distRaw) : '', ex.totalDuration ? ('Duur: ' + ex.totalDuration) : '', ex.estimatedCost ? ('Kosten: ' + ex.estimatedCost) : ''].filter(Boolean);
+          const hList = Array.isArray(ex.highlights) ? ex.highlights : [];
+          return '<div class="diy-step" id="exc-card-' + escapeHtml(ex.id) + '" style="' + (isFocus ? 'background:#eef6f7;border-radius:8px;padding:10px;border:1px solid var(--accent);' : '') + '">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<div><strong>' + escapeHtml(ex.name) + '</strong> <span class="muted">→ gekoppeld aan ' + escapeHtml(matchedDays || 'dagplan') + '</span></div>' +
+              '<button class="btn btn-sm btn-map-exc-linked" data-exc-id="' + escapeHtml(ex.id) + '" type="button">🗺️ Kaart</button>' +
+            '</div>' +
+            '<details style="margin-top:6px;"' + (isFocus ? ' open' : '') + '>' +
+              '<summary class="muted" style="cursor:pointer;font-weight:600;">Uitgebreide informatie' + (metaParts.length ? ' (' + escapeHtml(metaParts.join(' · ')) + ')' : '') + '</summary>' +
+              '<div style="margin-top:6px;font-size:0.86rem;">' +
+                (ex.whatToSee ? '<p style="margin:4px 0;"><strong>Wat is er te zien:</strong> ' + escapeHtml(ex.whatToSee) + '</p>' : '') +
+                (ex.note ? '<p style="margin:4px 0;"><strong>Toelichting:</strong> ' + escapeHtml(ex.note) + '</p>' : '') +
+                (hList.length ? '<p style="margin:4px 0;"><strong>Hoogtepunten:</strong> ' + escapeHtml(hList.join(' · ')) + '</p>' : '') +
+                (ex.cruiseVsDiy ? '<p style="margin:4px 0;"><strong>Zelfstandig vs. tour:</strong> ' + escapeHtml(ex.cruiseVsDiy) + '</p>' : '') +
+                (diy && Array.isArray(diy.steps) && diy.steps.length ? diy.steps.map(st => '<div style="margin:4px 0;padding-left:8px;border-left:2px solid var(--border);"><strong>' + escapeHtml(st.step || '') + (st.step ? '. ' : '') + escapeHtml(st.title || '') + '</strong>' + (st.highlights ? '<div class="muted">' + escapeHtml(st.highlights) + '</div>' : '') + '</div>').join('') : '') +
+                (diy && diy.returnAdvice ? '<p style="margin:4px 0;"><strong>Terugreis:</strong> ' + escapeHtml(diy.returnAdvice) + '</p>' : '') +
+                (diy && diy.planB ? '<p style="margin:4px 0;"><strong>Plan B:</strong> ' + escapeHtml(diy.planB) + '</p>' : '') +
+              '</div>' +
+            '</details>' +
+          '</div>';
         }).join('') +
         '</div></details>';
       listEl.insertAdjacentHTML('beforeend', linkedHtml);
+
+      listEl.querySelectorAll('.btn-map-exc-linked').forEach(b => {
+        b.addEventListener('click', () => {
+          const ex = (trip.excursions || []).find(e => e.id === b.dataset.excId);
+          if (ex) openExcursionMap(ex);
+        });
+      });
+
+      if (shouldOpenLinked) {
+        setTimeout(() => {
+          const target = document.getElementById('exc-card-' + focusId);
+          if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          State.focusExcursionId = null;
+        }, 60);
+      }
     }
   }
 
@@ -3019,15 +3138,37 @@
       trip.days.length + ' dagen · hemelsbrede route-som ~' + totalKm.toFixed(1) + ' km' +
       (totalCostEst > 0 ? ' · geschat budget Plan A: ~€' + totalCostEst.toFixed(0) + ' p.p.' : '');
 
+    const portRows = trip.days.filter(d => !String(d.title || '').toLowerCase().includes('zeedag') || trip.type !== 'cruise');
+    const seaDaysCount = trip.days.filter(d => String(d.title || '').toLowerCase().includes('zeedag')).length;
+    const cruiseBanner = (trip.type === 'cruise' || trip.type === 'combo')
+      ? '<div class="diy-box" style="margin-bottom:12px;">' +
+          '<strong>Haven- &amp; Zeedagenoverzicht:</strong> ' + portRows.length + ' havendagen · ' + seaDaysCount + ' zeedagen' +
+        '</div>'
+      : '';
     document.getElementById('overviewTableWrap').innerHTML =
-      '<table><thead><tr><th>Dag</th><th>Datum</th><th>Titel</th><th>Stops (Plan A)</th><th>Afstand / Kosten</th></tr></thead><tbody>' +
-      trip.days.map(d =>
-        '<tr><td><strong>Dag ' + escapeHtml(d.dayNumber) + '</strong></td>' +
-        '<td>' + escapeHtml(d.date || '—') + '</td>' +
-        '<td>' + escapeHtml(d.title) + '</td>' +
-        '<td>' + (d.planA || []).length + '</td>' +
-        '<td>' + escapeHtml(d.distance || '') + (d.cost ? ' · ' + escapeHtml(d.cost) : '') + '</td></tr>'
-      ).join('') + '</tbody></table>';
+      cruiseBanner +
+      '<table><thead><tr><th>Dag</th><th>Datum</th><th>Haven / Titel</th><th>All-aboard</th><th>Stops (Plan A / B)</th><th>Afstand / Kosten</th><th>Excursie</th></tr></thead><tbody>' +
+      trip.days.map(d => {
+        const isSea = String(d.title || '').toLowerCase().includes('zeedag');
+        const matchedExc = (trip.excursions || []).find(ex => {
+          const pd = findExcursionPlannedDays(trip, ex);
+          return pd.some(x => x.id === d.id);
+        });
+        return '<tr><td><strong>Dag ' + escapeHtml(d.dayNumber) + '</strong></td>' +
+          '<td>' + escapeHtml(d.date || '—') + '</td>' +
+          '<td>' + (isSea ? '🌊 ' : '⚓ ') + escapeHtml(d.title) + '</td>' +
+          '<td>' + escapeHtml(d.allAboard || '—') + '</td>' +
+          '<td>' + (d.planA || []).length + ' / ' + (d.planB || []).length + '</td>' +
+          '<td>' + escapeHtml(d.distance || '') + (d.cost ? ' · ' + escapeHtml(d.cost) : '') + '</td>' +
+          '<td>' + (matchedExc ? '<button class="btn btn-sm btn-ov-exc" data-exc-id="' + escapeHtml(matchedExc.id) + '" type="button">' + escapeHtml(matchedExc.name) + ' →</button>' : '<span class="muted">—</span>') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+
+    document.querySelectorAll('.btn-ov-exc').forEach(btn => {
+      btn.addEventListener('click', () => {
+        State.focusExcursionId = btn.dataset.excId;
+        switchTab('excursies');
+      });
+    });
   }
 
   function renderPacking() {
@@ -3248,7 +3389,7 @@
     const jsonStr = JSON.stringify(payload, null, 2);
     return [
       'Je bent een ervaren reis- en cruisespecialist.',
-      'Maak op basis van de onderstaande intake-JSON een complete, realistische en rustige reisplanning in geldige JSON (schemaVersion: "2.0") die direct kan worden geïmporteerd in mijn Cruise & Stedentrip Planner v3.6.',
+      'Maak op basis van de onderstaande intake-JSON een complete, realistische en rustige reisplanning in geldige JSON (schemaVersion: "2.0") die direct kan worden geïmporteerd in mijn Cruise & Stedentrip Planner v3.8.',
       '',
       'Belangrijke eisen:',
       '- Houd rekening met alle opgegeven interesses, budgetniveau, reistempo, vervoer, uitgesloten data en (bij cruise/combinatie) all-aboard buffer en rustige hutvoorkeur.',
