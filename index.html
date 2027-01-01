@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v3.8.0</title>
+  <title>Cruise &amp; Stedentrip Planner v4.0.0</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -44,7 +44,7 @@
     .app-header {
       background: var(--primary);
       color: #fff;
-      padding: 12px 16px;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
       position: sticky;
       top: 0;
       z-index: 100;
@@ -589,6 +589,87 @@
       .card { box-shadow: none; break-inside: avoid; border-color: #ccc; }
       body { background: #fff; }
     }
+
+    /* v4.0 enhancements */
+    .status-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+    .badge-online .status-dot { background: #2ecc71; box-shadow: 0 0 0 2px rgba(46,204,113,0.28); }
+    .badge-offline .status-dot { background: #f39c12; box-shadow: 0 0 0 2px rgba(243,156,18,0.28); }
+    .map-container { position: relative; overflow: hidden; }
+    .map-tile-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 1;
+    }
+    .map-tile-layer.style-rustig img {
+      filter: grayscale(72%) brightness(1.06) contrast(0.9);
+    }
+    .map-tile-layer img {
+      position: absolute;
+      width: 256px;
+      height: 256px;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .map-svg-overlay {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .map-pin-g { cursor: pointer; }
+    .map-pin-g:focus { outline: none; }
+    .map-controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .btn-toggle-active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .map-info-card {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: max(10px, env(safe-area-inset-bottom));
+      z-index: 5;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 6px 20px rgba(15, 61, 94, 0.16);
+      font-size: 0.86rem;
+    }
+    .map-info-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .map-info-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
   </style>
 </head>
 <body>
@@ -597,8 +678,8 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v3.8.0</span>
-      <span class="badge badge-online" id="onlineBadge">Online</span>
+      <span class="badge badge-version" id="versionBadge">v4.0.0</span>
+      <span class="badge badge-online" id="onlineBadge"><span class="status-dot"></span>Online</span>
     </div>
     <div class="header-controls">
       <span class="badge badge-accent" id="countdownBadge" style="display:none;"></span>
@@ -621,7 +702,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v3.8.0</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v4.0.0</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -639,10 +720,14 @@
         <div class="card">
           <div class="map-toolbar">
             <h3 style="margin:0;">Kaartweergave</h3>
-            <div style="display:flex;gap:6px;align-items:center;">
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <span class="badge badge-accent" id="mapStatusPill">Offline SVG-fallback</span>
               <button class="btn btn-sm" id="btnZoomFitDesktop" type="button">Zoom passend</button>
             </div>
+          </div>
+          <div class="map-controls-row">
+            <button class="btn btn-sm" id="btnMapStyleDesktop" type="button">Stijl: Standaard</button>
+            <button class="btn btn-sm" id="btnMapLabelsDesktop" type="button">Toon labels</button>
           </div>
           <div id="desktopMap" class="map-container"></div>
           <p class="muted" id="mapCaption" style="margin:8px 0 0 0;"></p>
@@ -657,10 +742,14 @@
     <div class="card">
       <div class="map-toolbar">
         <h2 style="margin:0;">Kaart</h2>
-        <div style="display:flex;gap:6px;align-items:center;">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <span class="badge badge-accent" id="mapStatusPillMobile">Offline SVG-fallback</span>
           <button class="btn btn-sm" id="btnZoomFitMobile" type="button">Zoom passend</button>
         </div>
+      </div>
+      <div class="map-controls-row">
+        <button class="btn btn-sm" id="btnMapStyleMobile" type="button">Stijl: Standaard</button>
+        <button class="btn btn-sm" id="btnMapLabelsMobile" type="button">Toon labels</button>
       </div>
       <div id="mobileMap" class="map-container" style="height:62vh;"></div>
       <p class="muted" id="mapCaptionMobile" style="margin:8px 0 0 0;"></p>
@@ -1043,8 +1132,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '3.8.0';
-  const CACHE_VERSION = 'cst-planner-v3.8.0';
+  const APP_VERSION = '4.0.0';
+  const CACHE_VERSION = 'cst-planner-v4.0.0';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1945,7 +2034,47 @@
     return climObj;
   }
 
-  /* ---------------- Map Rendering (Offline SVG Fallback) ---------------- */
+  /* ---------------- Map Rendering (v4.0: OSM/Rustig Tiles + Offline SVG Fallback + Interactive Pins) ---------------- */
+  const MapUI = {
+    style: 'standaard', // 'standaard' | 'rustig'
+    showLabels: (typeof window !== 'undefined' ? window.innerWidth >= 768 : true),
+    selectedIndex: null,
+    tileFallbackActive: false
+  };
+
+  function updateMapControlButtons() {
+    const styleLabel = MapUI.style === 'rustig' ? 'Stijl: Rustig' : 'Stijl: Standaard';
+    ['btnMapStyleDesktop', 'btnMapStyleMobile'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) {
+        btn.textContent = styleLabel;
+        btn.classList.toggle('btn-toggle-active', MapUI.style === 'rustig');
+      }
+    });
+    ['btnMapLabelsDesktop', 'btnMapLabelsMobile'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) {
+        btn.textContent = MapUI.showLabels ? 'Labels: Aan' : 'Toon labels';
+        btn.classList.toggle('btn-toggle-active', MapUI.showLabels);
+      }
+    });
+    const statusText = (!navigator.onLine || MapUI.tileFallbackActive)
+      ? 'Offline SVG-fallback'
+      : (MapUI.style === 'rustig' ? 'Kaart: Rustig' : 'Kaart: Standaard');
+    ['mapStatusPill', 'mapStatusPillMobile'].forEach(id => {
+      const pill = document.getElementById(id);
+      if (pill) pill.textContent = statusText;
+    });
+  }
+
+  function latLngToWorldPx(lat, lng, zoom) {
+    const scale = 256 * Math.pow(2, zoom);
+    const x = (lng + 180) / 360 * scale;
+    const sinLat = Math.sin(Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI / 180);
+    const y = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale;
+    return [x, y];
+  }
+
   function renderSvgMap(container, points, captionEl, listEl) {
     if (!container) return;
     const valid = points.filter(p => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)));
@@ -1956,6 +2085,10 @@
       return;
     }
 
+    if (MapUI.selectedIndex !== null && (MapUI.selectedIndex < 0 || MapUI.selectedIndex >= valid.length)) {
+      MapUI.selectedIndex = null;
+    }
+
     const rect = container.getBoundingClientRect ? container.getBoundingClientRect() : null;
     const w = Math.max(320, Math.round((rect && rect.width) ? rect.width : 420));
     const h = Math.max(220, Math.round((rect && rect.height) ? rect.height : 320));
@@ -1964,22 +2097,34 @@
     const lngs = valid.map(p => Number(p.lng));
     const minLat = Math.min(...lats), maxLat = Math.max(...lats);
     const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-    const padLat = Math.max((maxLat - minLat) * 0.28, 0.01);
-    const padLng = Math.max((maxLng - minLng) * 0.28, 0.01);
-    const padX = 62, padY = 46;
+    const centerLat = (minLat + maxLat) / 2;
+    const centerLng = (minLng + maxLng) / 2;
 
+    // Pick Web Mercator zoom so all pins fit nicely with padding
+    let zoom = 14;
+    if (valid.length > 1) {
+      const padW = Math.max(100, w - 110);
+      const padH = Math.max(80, h - 100);
+      for (let z = 16; z >= 2; z--) {
+        const [x1, y1] = latLngToWorldPx(maxLat, minLng, z);
+        const [x2, y2] = latLngToWorldPx(minLat, maxLng, z);
+        if (Math.abs(x2 - x1) <= padW && Math.abs(y2 - y1) <= padH) {
+          zoom = z;
+          break;
+        }
+      }
+    }
+
+    const [cx, cy] = latLngToWorldPx(centerLat, centerLng, zoom);
     const project = (lat, lng) => {
-      const spanLng = Math.max((maxLng + padLng) - (minLng - padLng), 0.0001);
-      const spanLat = Math.max((maxLat + padLat) - (minLat - padLat), 0.0001);
-      const x = padX + ((lng - (minLng - padLng)) / spanLng) * Math.max(60, w - padX * 2);
-      const y = (h - padY) - ((lat - (minLat - padLat)) / spanLat) * Math.max(60, h - padY * 2);
-      return [x, y];
+      const [wx, wy] = latLngToWorldPx(lat, lng, zoom);
+      return [w / 2 + (wx - cx), h / 2 + (wy - cy)];
     };
 
     const coords = valid.map(p => project(Number(p.lat), Number(p.lng)));
     const poly = coords.map(c => c[0].toFixed(1) + ',' + c[1].toFixed(1)).join(' ');
 
-    // Subtle offline map grid lines
+    // Subtle offline map grid lines (visible when offline or tiles fail)
     let gridSvg = '';
     for (let gx = 40; gx < w; gx += 56) {
       gridSvg += '<line x1="' + gx + '" y1="0" x2="' + gx + '" y2="' + h + '" stroke="#dce6ec" stroke-width="1"/>';
@@ -1988,24 +2133,148 @@
       gridSvg += '<line x1="0" y1="' + gy + '" x2="' + w + '" y2="' + gy + '" stroke="#dce6ec" stroke-width="1"/>';
     }
 
+    const useTiles = navigator.onLine && !MapUI.tileFallbackActive;
+    let tileLayerHtml = '';
+    if (useTiles) {
+      const minTX = Math.floor((cx - w / 2) / 256);
+      const maxTX = Math.floor((cx + w / 2) / 256);
+      const minTY = Math.floor((cy - h / 2) / 256);
+      const maxTY = Math.floor((cy + h / 2) / 256);
+      const maxIdx = Math.pow(2, zoom);
+      let imgs = '';
+      for (let tx = minTX; tx <= maxTX; tx++) {
+        for (let ty = minTY; ty <= maxTY; ty++) {
+          if (ty < 0 || ty >= maxIdx) continue;
+          const wrapX = ((tx % maxIdx) + maxIdx) % maxIdx;
+          const left = Math.round(w / 2 + (tx * 256 - cx));
+          const top = Math.round(h / 2 + (ty * 256 - cy));
+          const url = MapUI.style === 'rustig'
+            ? 'https://a.basemaps.cartocdn.com/light_all/' + zoom + '/' + wrapX + '/' + ty + '.png'
+            : 'https://tile.openstreetmap.org/' + zoom + '/' + wrapX + '/' + ty + '.png';
+          imgs += '<img src="' + url + '" alt="" loading="eager" style="left:' + left + 'px;top:' + top + 'px;" data-map-tile="1">';
+        }
+      }
+      tileLayerHtml = '<div class="map-tile-layer ' + (MapUI.style === 'rustig' ? 'style-rustig' : '') + '">' + imgs + '</div>';
+    }
+
     const markers = valid.map((p, i) => {
       const [x, y] = coords[i];
+      const isActive = MapUI.selectedIndex === i;
+      const r = isActive ? 15 : 12;
+      const fill = isActive ? '#0f3d5e' : '#0e7c86';
+      const strokeW = isActive ? '3.5' : '2.5';
       const shortLabel = escapeHtml(String(p.title || p.location || ('Stop ' + (i + 1))).slice(0, 22));
-      const labelY = y > h - 54 ? y - 16 : y + 22;
-      return '<g>' +
-        '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="12" fill="#0e7c86" stroke="#ffffff" stroke-width="2.5"/>' +
-        '<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">' + (i + 1) + '</text>' +
-        '<rect x="' + (x - 52).toFixed(1) + '" y="' + (labelY - 10).toFixed(1) + '" width="104" height="16" rx="4" fill="rgba(255,255,255,0.9)" stroke="#d2dde4" stroke-width="0.8"/>' +
-        '<text x="' + x.toFixed(1) + '" y="' + (labelY + 1).toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1c2833">' + shortLabel + '</text>' +
+      const labelY = y > h - 54 ? y - 19 : y + 23;
+      const labelHtml = MapUI.showLabels
+        ? '<rect x="' + (x - 52).toFixed(1) + '" y="' + (labelY - 10).toFixed(1) + '" width="104" height="16" rx="4" fill="rgba(255,255,255,0.92)" stroke="#d2dde4" stroke-width="0.8"/>' +
+          '<text x="' + x.toFixed(1) + '" y="' + (labelY + 1).toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1c2833">' + shortLabel + '</text>'
+        : '';
+      return '<g class="map-pin-g" data-pin-idx="' + i + '" role="button" tabindex="0" aria-label="Stop ' + (i + 1) + ': ' + shortLabel + '">' +
+        (isActive ? '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="21" fill="rgba(15,61,94,0.18)"/>' : '') +
+        '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r + '" fill="' + fill + '" stroke="#ffffff" stroke-width="' + strokeW + '"/>' +
+        '<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="middle" font-size="' + (isActive ? '12' : '11') + '" font-weight="700" fill="#ffffff">' + (i + 1) + '</text>' +
+        labelHtml +
         '</g>';
     }).join('');
 
-    container.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Offline routekaart">' +
-      '<rect x="-200" y="-200" width="' + (w + 400) + '" height="' + (h + 400) + '" fill="#eef4f7"/>' +
-      gridSvg +
+    // Build interactive bottom info card if a pin is selected
+    let infoCardHtml = '';
+    if (MapUI.selectedIndex !== null && valid[MapUI.selectedIndex]) {
+      const idx = MapUI.selectedIndex;
+      const p = valid[idx];
+      const next = valid[idx + 1];
+      let nextDistHtml = '';
+      if (next) {
+        const straightKm = haversineKm(p.lat, p.lng, next.lat, next.lng);
+        const walkKm = straightKm * 1.25;
+        const distStr = walkKm < 1
+          ? Math.round(walkKm * 1000) + ' m lopen'
+          : walkKm.toFixed(1) + ' km lopen';
+        nextDistHtml = '<span class="muted" style="font-size:0.78rem;">Volgende: Stop ' + (idx + 2) + ' (~' + distStr + ')</span>';
+      } else {
+        nextDistHtml = '<span class="muted" style="font-size:0.78rem;">Laatste stop van de route</span>';
+      }
+      const mapsUrl = buildAppleMapsUrl(p.lat, p.lng, p.mode, p.location || p.title);
+      const descText = p.description || p.desc || p.location || '';
+      infoCardHtml = '<div class="map-info-card" role="region" aria-label="Geselecteerde stop">' +
+        '<div class="map-info-head">' +
+          '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
+            '<span class="map-stop-badge" style="background:#0f3d5e;">' + (idx + 1) + '</span>' +
+            '<strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(p.title || ('Stop ' + (idx + 1))) + '</strong>' +
+          '</div>' +
+          '<div style="display:flex;gap:4px;">' +
+            '<button class="btn btn-sm" type="button" data-pin-nav="-1"' + (idx === 0 ? ' disabled' : '') + '>&lsaquo;</button>' +
+            '<button class="btn btn-sm" type="button" data-pin-nav="1"' + (idx === valid.length - 1 ? ' disabled' : '') + '>&rsaquo;</button>' +
+            '<button class="btn btn-sm" type="button" data-pin-close="1">&times;</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="muted" style="font-size:0.8rem;">' +
+          (p.time ? '<strong>' + escapeHtml(p.time) + '</strong> &middot; ' : '') +
+          escapeHtml(descText) +
+        '</div>' +
+        '<div class="map-info-actions">' +
+          nextDistHtml +
+          (mapsUrl ? '<a class="btn btn-accent btn-sm" href="' + escapeHtml(mapsUrl) + '" target="_blank" rel="noopener">Open in Apple Maps</a>' : '') +
+        '</div>' +
+      '</div>';
+    }
+
+    container.innerHTML =
+      tileLayerHtml +
+      '<svg class="map-svg-overlay" viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Interactieve routekaart">' +
+      (!useTiles ? '<rect x="-200" y="-200" width="' + (w + 400) + '" height="' + (h + 400) + '" fill="#eef4f7"/>' + gridSvg : '') +
       (coords.length > 1 ? '<polyline points="' + poly + '" fill="none" stroke="#0f3d5e" stroke-width="2.5" stroke-dasharray="6,5"/>' : '') +
       markers +
-      '</svg>';
+      '</svg>' +
+      infoCardHtml;
+
+    // Bind tile error listener for automatic SVG fallback
+    if (useTiles) {
+      let tileErrors = 0;
+      const tileImgs = container.querySelectorAll('img[data-map-tile]');
+      tileImgs.forEach(img => {
+        img.addEventListener('error', () => {
+          tileErrors++;
+          if (tileErrors >= 2 && !MapUI.tileFallbackActive) {
+            MapUI.tileFallbackActive = true;
+            updateMapControlButtons();
+            renderSvgMap(container, points, captionEl, listEl);
+          }
+        }, { once: true });
+      });
+    }
+
+    // Bind interactive pin click/tap
+    container.querySelectorAll('.map-pin-g').forEach(g => {
+      g.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const idx = Number(g.getAttribute('data-pin-idx'));
+        MapUI.selectedIndex = (MapUI.selectedIndex === idx) ? null : idx;
+        renderSvgMap(container, points, captionEl, listEl);
+      });
+    });
+
+    // Bind info card prev/next/close buttons
+    container.querySelectorAll('[data-pin-nav]').forEach(btn => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const delta = Number(btn.getAttribute('data-pin-nav'));
+        if (MapUI.selectedIndex !== null) {
+          MapUI.selectedIndex = Math.max(0, Math.min(valid.length - 1, MapUI.selectedIndex + delta));
+          renderSvgMap(container, points, captionEl, listEl);
+        }
+      });
+    });
+    const closeBtn = container.querySelector('[data-pin-close]');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        MapUI.selectedIndex = null;
+        renderSvgMap(container, points, captionEl, listEl);
+      });
+    }
+
+    updateMapControlButtons();
 
     let totalKm = 0;
     for (let i = 1; i < valid.length; i++) {
@@ -2013,7 +2282,7 @@
     }
     const routeHint = totalKm > 15 ? ' (OV/trein/auto aanbevolen i.p.v. rechte lijn)' : '';
     if (captionEl) {
-      captionEl.textContent = valid.length + ' stops · hemelsbreed ~' + totalKm.toFixed(1) + ' km' + routeHint;
+      captionEl.textContent = valid.length + ' stops · hemelsbreed ~' + totalKm.toFixed(1) + ' km' + routeHint + ' · tik op een pin voor details';
     }
 
     if (listEl) {
@@ -2160,10 +2429,10 @@
     document.getElementById('versionBadge').textContent = 'v' + APP_VERSION;
     const ob = document.getElementById('onlineBadge');
     if (navigator.onLine) {
-      ob.textContent = 'Online';
+      ob.innerHTML = '<span class="status-dot"></span>Online';
       ob.className = 'badge badge-online';
     } else {
-      ob.textContent = 'Offline';
+      ob.innerHTML = '<span class="status-dot"></span>Offline modus';
       ob.className = 'badge badge-offline';
     }
 
@@ -3882,8 +4151,32 @@
       if (txt) handleJsonImport(txt);
     });
 
-    document.getElementById('btnZoomFitDesktop').addEventListener('click', renderMapForActiveDayOnly);
-    document.getElementById('btnZoomFitMobile').addEventListener('click', renderMapForActiveDayOnly);
+    document.getElementById('btnZoomFitDesktop').addEventListener('click', () => { MapUI.selectedIndex = null; renderMapForActiveDayOnly(); });
+    document.getElementById('btnZoomFitMobile').addEventListener('click', () => { MapUI.selectedIndex = null; renderMapForActiveDayOnly(); });
+    ['btnMapStyleDesktop', 'btnMapStyleMobile'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', () => {
+        MapUI.style = MapUI.style === 'standaard' ? 'rustig' : 'standaard';
+        MapUI.tileFallbackActive = false;
+        renderMapForActiveDayOnly();
+      });
+    });
+    ['btnMapLabelsDesktop', 'btnMapLabelsMobile'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', () => {
+        MapUI.showLabels = !MapUI.showLabels;
+        renderMapForActiveDayOnly();
+      });
+    });
+    window.addEventListener('online', () => {
+      MapUI.tileFallbackActive = false;
+      renderHeader();
+      renderMapForActiveDayOnly();
+    });
+    window.addEventListener('offline', () => {
+      renderHeader();
+      renderMapForActiveDayOnly();
+    });
 
     window.addEventListener('online', () => {
       renderHeader();
