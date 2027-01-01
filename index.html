@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v4.2.0</title>
+  <title>Cruise &amp; Stedentrip Planner v4.3</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -306,7 +306,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v4.2.0</span>
+      <span class="badge badge-version" id="versionBadge">v4.3</span>
       <span class="badge badge-online" id="onlineBadge"><span class="status-dot"></span>Online</span>
     </div>
     <div class="header-controls">
@@ -330,7 +330,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v4.2.0</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v4.3</strong>
       <p>Kies bovenaan een reis, bekijk de uitgebreide reisbeschrijving, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -530,7 +530,7 @@
 <div id="intakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
   <div class="modal" style="max-width:760px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v4.2.0)</h2>
+      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v4.3)</h2>
       <button class="btn btn-sm" id="btnCloseIntake" type="button">Sluiten</button>
     </div>
     <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 4</p>
@@ -659,7 +659,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '4.2.0';
+  const APP_VERSION = '4.3';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1584,14 +1584,50 @@
     });
     if (!filtered.length) { listEl.innerHTML = '<p class="muted">Geen excursies gevonden voor dit filter.</p>'; return; }
     listEl.innerHTML = filtered.map(ex => {
-      return '<div class="exc-row-card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">' +
-        '<div><div class="exc-col-title">' + escapeHtml(ex.name) + '</div>' +
-        '<div class="exc-col-note">' + escapeHtml([ex.type, ex.totalDistanceKm ? (ex.totalDistanceKm + ' km') : '', ex.totalDuration, ex.estimatedCost].filter(Boolean).join(' · ')) + '</div>' +
-        (ex.note ? '<div style="font-size:0.86rem;margin-top:4px;">' + escapeHtml(ex.note) + '</div>' : '') + '</div>' +
-        '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
-          '<span class="badge badge-accent">' + escapeHtml(ex.status || 'Optie') + '</span>' +
-          '<button class="btn btn-sm btn-map-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">🗺️ Kaart</button>' +
-        '</div></div></div>';
+      const diy = ex.diyGuide;
+      let diyHtml = '';
+      if (diy && (diy.startPoint || diy.endPoint || (Array.isArray(diy.steps) && diy.steps.length))) {
+        const startUrl = diy.startPoint ? buildAppleMapsUrl(diy.startPoint.lat, diy.startPoint.lng, 'walk', diy.startPoint.name) : '';
+        const endUrl = diy.endPoint ? buildAppleMapsUrl(diy.endPoint.lat, diy.endPoint.lng, 'walk', diy.endPoint.name) : '';
+        const stepsHtml = Array.isArray(diy.steps) && diy.steps.length
+          ? '<ol style="margin:8px 0 0 18px;padding:0;font-size:0.86rem;line-height:1.5;">' + diy.steps.map((st, idx) => {
+              const sMeta = [st.time ? ('<strong>' + escapeHtml(st.time) + '</strong>') : '', st.mode ? escapeHtml(st.mode) : '', st.cost ? escapeHtml(st.cost) : ''].filter(Boolean).join(' · ');
+              return '<li style="margin-bottom:6px;"><strong>' + escapeHtml(st.title || ('Stap ' + (st.step || (idx + 1)))) + '</strong>' +
+                (sMeta ? ' <span class="muted">(' + sMeta + ')</span>' : '') +
+                (st.highlights ? '<div class="muted" style="font-size:0.82rem;">' + escapeHtml(st.highlights) + '</div>' : '') +
+                '</li>';
+            }).join('') + '</ol>'
+          : '';
+        diyHtml = '<details class="diy-box" style="margin-top:10px;" open>' +
+          '<summary style="cursor:pointer;font-weight:700;color:var(--primary);font-size:0.88rem;">Uitgebreide routebeschrijving &amp; stappenplan</summary>' +
+          '<div style="margin-top:8px;font-size:0.86rem;">' +
+            (diy.startPoint ? '<div style="margin-bottom:4px;"><strong>Startpunt:</strong> ' + escapeHtml(diy.startPoint.name || '') + (startUrl ? ' <a href="' + escapeHtml(startUrl) + '" target="_blank" rel="noopener" style="font-size:0.8rem;">(Apple Kaarten)</a>' : '') + '</div>' : '') +
+            (diy.endPoint ? '<div style="margin-bottom:4px;"><strong>Eindpunt:</strong> ' + escapeHtml(diy.endPoint.name || '') + (endUrl ? ' <a href="' + escapeHtml(endUrl) + '" target="_blank" rel="noopener" style="font-size:0.8rem;">(Apple Kaarten)</a>' : '') + '</div>' : '') +
+            stepsHtml +
+          '</div></details>';
+      }
+      const metaBadges = [
+        ex.type ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">' + escapeHtml(ex.type) + '</span>' : '',
+        ex.totalDistanceKm ? '<span class="badge badge-ok">' + escapeHtml(ex.totalDistanceKm) + ' km</span>' : '',
+        ex.totalDuration ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Duur: ' + escapeHtml(ex.totalDuration) + '</span>' : '',
+        ex.estimatedCost ? '<span class="badge badge-warn">' + escapeHtml(ex.estimatedCost) + '</span>' : '',
+        (ex.verdict && ex.verdict !== ex.type) ? '<span class="badge badge-accent">Advies: ' + escapeHtml(ex.verdict) + '</span>' : ''
+      ].filter(Boolean).join(' ');
+
+      return '<div class="exc-row-card">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">' +
+          '<div style="flex:1;min-width:220px;">' +
+            '<div class="exc-col-title">' + escapeHtml(ex.name) + '</div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">' + metaBadges + '</div>' +
+            (ex.note ? '<div style="font-size:0.88rem;margin-top:8px;line-height:1.5;">' + escapeHtml(ex.note) + '</div>' : '') +
+          '</div>' +
+          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
+            '<span class="badge badge-accent">' + escapeHtml(ex.status || 'Optie') + '</span>' +
+            '<button class="btn btn-sm btn-map-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">🗺️ Kaart</button>' +
+          '</div>' +
+        '</div>' +
+        diyHtml +
+      '</div>';
     }).join('');
     listEl.querySelectorAll('.btn-map-exc').forEach(b => b.addEventListener('click', () => {
       const ex = all.find(e => e.id === b.dataset.excId); if (ex) openExcursionMap(ex);
