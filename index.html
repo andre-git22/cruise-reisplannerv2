@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v4.3</title>
+  <title>Cruise &amp; Stedentrip Planner v4.4</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -306,7 +306,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v4.3</span>
+      <span class="badge badge-version" id="versionBadge">v4.4</span>
       <span class="badge badge-online" id="onlineBadge"><span class="status-dot"></span>Online</span>
     </div>
     <div class="header-controls">
@@ -330,7 +330,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v4.3</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v4.4</strong>
       <p>Kies bovenaan een reis, bekijk de uitgebreide reisbeschrijving, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -530,7 +530,7 @@
 <div id="intakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
   <div class="modal" style="max-width:760px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v4.3)</h2>
+      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v4.4)</h2>
       <button class="btn btn-sm" id="btnCloseIntake" type="button">Sluiten</button>
     </div>
     <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 4</p>
@@ -659,7 +659,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '4.3';
+  const APP_VERSION = '4.4';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1197,6 +1197,10 @@
         }
         return {
           id: dayId, dayNumber: dayNum, date: d.date || '', title: d.title || ('Dag ' + dayNum),
+          port: d.port || d.haven || '',
+          isSeaDay: Boolean(d.isSeaDay),
+          arrival: d.arrival || '',
+          departure: d.departure || '',
           allAboard: d.allAboard || '', distance: d.distance || '', cost: d.cost || '',
           summary: d.summary || '', planBText, planA, planB
         };
@@ -1546,8 +1550,15 @@
       }).join('');
     }
 
+    const cruiseDayBadges = [
+      day.isSeaDay ? '<span class="badge badge-accent">Zeedag</span>' : (day.port ? '<span class="badge badge-accent">Haven: ' + escapeHtml(day.port) + '</span>' : ''),
+      day.arrival ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Aankomst: ' + escapeHtml(day.arrival) + '</span>' : '',
+      day.departure ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Vertrek: ' + escapeHtml(day.departure) + '</span>' : ''
+    ].filter(Boolean).join('');
+
     wrap.innerHTML = '<div class="card"><h2>Dag ' + escapeHtml(day.dayNumber) + ': ' + escapeHtml(day.title) + '</h2><div class="context-strip">' +
       (day.date ? '<span class="badge badge-accent">' + escapeHtml(day.date) + '</span>' : '') +
+      cruiseDayBadges +
       (day.distance ? '<span class="badge badge-ok">' + escapeHtml(day.distance) + '</span>' : '') +
       (day.allAboard ? '<span class="badge badge-warn">All-aboard: ' + escapeHtml(day.allAboard) + ' (buffer ' + escapeHtml(trip.meta.allAboardBufferMin) + ' min)</span>' : '') +
       '<span class="badge badge-accent" id="weatherBadgeDay">Weer laden...</span></div>' +
@@ -1668,8 +1679,11 @@
       } else descWrap.innerHTML = '';
     }
 
-    document.getElementById('overviewTableWrap').innerHTML = '<table><thead><tr><th>Dag</th><th>Datum</th><th>Haven / Titel</th><th>All-aboard</th><th>Stops (Plan A / B)</th><th>Afstand / Kosten</th></tr></thead><tbody>' +
-      trip.days.map(d => '<tr><td><strong>Dag ' + escapeHtml(d.dayNumber) + '</strong></td><td>' + escapeHtml(d.date || '—') + '</td><td>' + escapeHtml(d.title) + '</td><td>' + escapeHtml(d.allAboard || '—') + '</td><td>' + (d.planA || []).length + ' / ' + (d.planB || []).length + '</td><td>' + escapeHtml(d.distance || '') + (d.cost ? ' · ' + escapeHtml(d.cost) : '') + '</td></tr>').join('') + '</tbody></table>';
+    document.getElementById('overviewTableWrap').innerHTML = '<table><thead><tr><th>Dag</th><th>Datum</th><th>Haven / Titel</th><th>Aankomst / Vertrek</th><th>All-aboard</th><th>Stops (Plan A / B)</th><th>Afstand / Kosten</th></tr></thead><tbody>' +
+      trip.days.map(d => {
+        const times = d.isSeaDay ? 'Zeedag' : [d.arrival ? ('Aank: ' + d.arrival) : '', d.departure ? ('Vert: ' + d.departure) : ''].filter(Boolean).join(' · ') || '—';
+        return '<tr><td><strong>Dag ' + escapeHtml(d.dayNumber) + '</strong></td><td>' + escapeHtml(d.date || '—') + '</td><td>' + escapeHtml(d.title) + (d.port && !String(d.title).includes(d.port) ? '<div class="muted" style="font-size:0.78rem;">' + escapeHtml(d.port) + '</div>' : '') + '</td><td>' + escapeHtml(times) + '</td><td>' + escapeHtml(d.allAboard || '—') + '</td><td>' + (d.planA || []).length + ' / ' + (d.planB || []).length + '</td><td>' + escapeHtml(d.distance || '') + (d.cost ? ' · ' + escapeHtml(d.cost) : '') + '</td></tr>';
+      }).join('') + '</tbody></table>';
   }
 
   function renderPacking() {
