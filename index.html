@@ -1145,12 +1145,15 @@
         if (excMap.has(id)) return;
         excMap.set(id, {
           id, name: String(name),
+          day: ex.day || ex.dayNumber || null,
+          port: ex.port || ex.haven || '',
           type: ex.type || ex.verdict || ex.rec || 'Zelfstandig',
           status: ex.status || (ex.verdict ? 'Vergelijking' : 'Gepland'),
           totalDistanceKm: ex.totalDistanceKm || ex.distanceKm || ex.afstandKm || ex.distance || null,
           totalDuration: ex.totalDuration || ex.duration || ex.duur || '',
-          estimatedCost: ex.estimatedCost || ex.cost || ex.prijs || ex.diyMeta || '',
-          verdict: ex.verdict || '', note: ex.note || ex.verdictNote || ex.diff || ex.recMeta || '',
+          estimatedCost: ex.estimatedCost || ex.estimatedCostPerPerson || ex.cost || ex.prijs || ex.diyMeta || '',
+          verdict: ex.verdict || '',
+          note: ex.note || ex.description || ex.details || ex.summary || ex.verdictNote || ex.diff || ex.recMeta || '',
           diyGuide: ex.diyGuide || null
         });
         report.totalExcursions++;
@@ -1206,6 +1209,14 @@
         }
       } else if (Array.isArray(raw.packingList)) {
         raw.packingList.forEach(p => {
+          if (p && typeof p === 'object' && Array.isArray(p.items)) {
+            const cat = p.category || 'Algemeen';
+            p.items.forEach(it => {
+              const txt = typeof it === 'string' ? it : (it.text || it.name || '');
+              if (txt) trip.packingList.push({ id: (typeof it === 'object' && it.id) ? it.id : deterministicId('pk', cat + '-' + txt), category: cat, text: String(txt) });
+            });
+            return;
+          }
           const text = typeof p === 'string' ? p : (p.text || p.name || '');
           const cat = (typeof p === 'object' && p.category) ? p.category : 'Algemeen';
           if (text) trip.packingList.push({ id: p.id || deterministicId('pk', cat + '-' + text), category: cat, text: String(text) });
@@ -1607,6 +1618,7 @@
           '</div></details>';
       }
       const metaBadges = [
+        ex.day ? '<span class="badge badge-accent">Dag ' + escapeHtml(ex.day) + (ex.port ? ' · ' + escapeHtml(ex.port) : '') + '</span>' : (ex.port ? '<span class="badge badge-accent">' + escapeHtml(ex.port) + '</span>' : ''),
         ex.type ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">' + escapeHtml(ex.type) + '</span>' : '',
         ex.totalDistanceKm ? '<span class="badge badge-ok">' + escapeHtml(ex.totalDistanceKm) + ' km</span>' : '',
         ex.totalDuration ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Duur: ' + escapeHtml(ex.totalDuration) + '</span>' : '',
