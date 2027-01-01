@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v4.0.0</title>
+  <title>Cruise &amp; Stedentrip Planner v4.1.0</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -670,6 +670,81 @@
       margin-top: 8px;
       flex-wrap: wrap;
     }
+  
+    /* v4.1 Excursion 5-column comparison layout */
+    .exc-row-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+    .exc-grid-5 {
+      display: grid;
+      grid-template-columns: minmax(170px, 1.25fr) minmax(170px, 1.2fr) minmax(170px, 1.2fr) minmax(170px, 1.25fr) auto;
+      gap: 14px;
+      align-items: start;
+    }
+    .exc-col-title {
+      font-weight: 700;
+      font-size: 0.96rem;
+      color: var(--text);
+      line-height: 1.3;
+    }
+    .exc-col-note {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.38;
+    }
+    .exc-col-main {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.35;
+    }
+    .exc-col-sub {
+      font-size: 0.79rem;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.35;
+    }
+    .exc-col-advice {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.38;
+    }
+    .exc-col-status {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      min-width: 112px;
+    }
+    .exc-footer-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #eef2f5;
+    }
+    @media (max-width: 979px) {
+      .exc-grid-5 {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .exc-col-status {
+        align-items: flex-start;
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+    }
+
   </style>
 </head>
 <body>
@@ -678,7 +753,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v4.0.0</span>
+      <span class="badge badge-version" id="versionBadge">v4.1.0</span>
       <span class="badge badge-online" id="onlineBadge"><span class="status-dot"></span>Online</span>
     </div>
     <div class="header-controls">
@@ -702,7 +777,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v4.0.0</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v4.1.0</strong>
       <p>Kies bovenaan een reis, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -1132,8 +1207,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '4.0.0';
-  const CACHE_VERSION = 'cst-planner-v4.0.0';
+  const APP_VERSION = '4.1.0';
+  const CACHE_VERSION = 'cst-planner-v4.1.0';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -3174,11 +3249,6 @@
       const durText = durRaw ? escapeHtml(durRaw) : '';
       const costText = costRaw ? escapeHtml(costRaw) : '';
 
-      const metaBadges = [];
-      if (distText) metaBadges.push('<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Afstand: ' + distText + '</span>');
-      if (durText) metaBadges.push('<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Tijd / Duur: ' + durText + '</span>');
-      if (costText) metaBadges.push('<span class="badge badge-ok">' + costText + '</span>');
-
       const highlightsArr = Array.isArray(ex.highlights) && ex.highlights.length
         ? ex.highlights
         : (Array.isArray(diy && diy.highlights) ? diy.highlights : []);
@@ -3186,21 +3256,41 @@
       const whatToSee = ex.whatToSee || ex.description || (diy && diy.whatToSee) || '';
       const cruiseAdvice = ex.cruiseVsDiy || ex.shipVsDiy || ex.advice || (diy && diy.cruiseVsDiy) ||
         (isSelfGuided
-          ? 'Goed zelfstandig te organiseren op eigen tempo en tegen lagere kosten; kies alleen voor een georganiseerde tour bij lastige bereikbaarheid of strakke tijdschema’s.'
-          : 'Overweeg een georganiseerde tour wanneer vervoer, tickets of strakke terugkeertijden extra zekerheid vragen.');
+          ? 'Voordeliger dan georganiseerde tours, met vrijheid voor eigen pauzes, tempo en fotostops.'
+          : 'Overweeg een georganiseerde tour bij strakke tijdschema’s of lastige bereikbaarheid.');
 
-      // Korte samenvatting altijd zichtbaar boven de inklapbare uitwerking
-      const summaryParts = [];
-      if (ex.note) summaryParts.push(ex.note);
-      else if (whatToSee) summaryParts.push(whatToSee);
-      else summaryParts.push(isSelfGuided ? 'Zelfstandige route met afstand, tijd en bezienswaardigheden.' : 'Excursie met praktische info, route en bezienswaardigheden.');
+      // 5 kolommen conform foto:
+      // 1. Titel + opmerking | 2. Aanpak + toelichting | 3. Vervoer/route + prijs/duur | 4. Advies/voordeel | 5. Statusbadge
+      const col1Title = escapeHtml(ex.name);
+      const col1NoteParts = [];
+      if (ex.note) col1NoteParts.push(ex.note);
+      if (diy && diy.prepChecklist && diy.prepChecklist.length && !ex.note) {
+        col1NoteParts.push(diy.prepChecklist[0]);
+      }
+      const col1Note = col1NoteParts.join(' · ');
 
-      const summaryLineParts = [];
-      if (distRaw) summaryLineParts.push('Afstand: ' + distRaw);
-      if (durRaw) summaryLineParts.push('Tijd: ' + durRaw);
-      if (costRaw) summaryLineParts.push('Kosten: ' + costRaw);
-      if (highlightsArr.length) summaryLineParts.push('Te zien: ' + highlightsArr.slice(0, 3).join(', '));
-      else if (whatToSee) summaryLineParts.push('Te zien: ' + whatToSee);
+      const col2Main = ex.type || (isSelfGuided ? 'Zelfstandig te voet / OV' : 'Excursie / Tour');
+      const col2SubParts = [];
+      if (whatToSee) col2SubParts.push(whatToSee);
+      else if (highlightsArr.length) col2SubParts.push(highlightsArr.slice(0, 2).join(' · '));
+      else col2SubParts.push('Eigen tempo · geen grote busgroep');
+      const col2Sub = col2SubParts.join(' · ');
+
+      const firstStepMode = (diy && Array.isArray(diy.steps) && diy.steps[0] && diy.steps[0].mode) ? diy.steps[0].mode : '';
+      const routeSummary = (diy && diy.startPoint && diy.endPoint)
+        ? ((firstStepMode ? firstStepMode + ': ' : '') + (diy.startPoint.name || '') + ' → ' + (diy.endPoint.name || ''))
+        : (distRaw ? ('Route ca. ' + distRaw + (firstStepMode ? ' (' + firstStepMode + ')' : '')) : 'Zelfstandige route / ter plaatse');
+
+      const priceDurParts = [];
+      if (costRaw) priceDurParts.push(costRaw);
+      if (durRaw) priceDurParts.push(durRaw);
+      if (distRaw && !(diy && diy.startPoint && diy.endPoint)) priceDurParts.push(distRaw);
+      const col3Sub = priceDurParts.join(' · ') || 'Prijs op aanvraag';
+
+      const statusLabel = isSelfGuided
+        ? (ex.verdict && String(ex.verdict).toLowerCase().includes('zelfstandig') ? 'Ja — zelf doen' : 'Zelfstandig')
+        : (ex.status || ex.verdict || 'Tour');
+      const statusClass = isSelfGuided ? 'badge-ok' : 'badge-accent';
 
       const routeStepsHtml = (diy && Array.isArray(diy.steps) && diy.steps.length)
         ? '<div style="margin-top:8px;"><strong>Uitgebreide routestappen:</strong>' +
@@ -3250,28 +3340,42 @@
         ? 'Uitgebreide route, afstand, tijd & wat te zien'
         : 'Uitgebreide beschrijving, route & wat te zien';
 
-      return '<div class="card" style="box-shadow:none;margin-bottom:10px;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">' +
-        '<div><h3>' + escapeHtml(ex.name) + '</h3>' +
-        '<span class="badge badge-accent">' + escapeHtml(ex.type) + '</span> ' +
-        (ex.verdict && String(ex.verdict).trim().toLowerCase() !== String(ex.type || '').trim().toLowerCase() ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">' + escapeHtml(ex.verdict) + '</span> ' : '') +
-        (() => { const bd = findBestDayForExcursion(trip, ex); return bd ? '<span class="badge badge-ok">Passende dag: Dag ' + escapeHtml(bd.dayNumber) + '</span> ' : ''; })() +
-        metaBadges.join(' ') +
+      const bestDay = findBestDayForExcursion(trip, ex);
+
+      return '<div class="exc-row-card">' +
+        '<div class="exc-grid-5">' +
+          '<div>' +
+            '<div class="exc-col-title">' + col1Title + '</div>' +
+            (col1Note ? '<div class="exc-col-note">' + escapeHtml(col1Note) + '</div>' : '') +
+          '</div>' +
+          '<div>' +
+            '<div class="exc-col-main">' + escapeHtml(col2Main) + '</div>' +
+            '<div class="exc-col-sub">' + escapeHtml(col2Sub) + '</div>' +
+          '</div>' +
+          '<div>' +
+            '<div class="exc-col-main">' + escapeHtml(routeSummary) + '</div>' +
+            '<div class="exc-col-sub">' + escapeHtml(col3Sub) + '</div>' +
+          '</div>' +
+          '<div>' +
+            '<div class="exc-col-advice">' + escapeHtml(cruiseAdvice) + '</div>' +
+          '</div>' +
+          '<div class="exc-col-status">' +
+            '<span class="badge ' + statusClass + '">' + escapeHtml(statusLabel) + '</span>' +
+            (bestDay ? '<span class="badge badge-accent">Dag ' + escapeHtml(bestDay.dayNumber) + '</span>' : '') +
+          '</div>' +
         '</div>' +
-        '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
-        '<select class="link-day-select" data-exc-id="' + escapeHtml(ex.id) + '" style="width:auto;margin:0;min-height:34px;padding:4px 8px;max-width:210px;">' + buildDayOptions((findBestDayForExcursion(trip, ex) || {}).id) + '</select>' +
-        '<select class="link-plan-select" data-exc-id="' + escapeHtml(ex.id) + '" style="width:auto;margin:0;min-height:34px;padding:4px 8px;"><option value="A">Plan A</option><option value="B">Plan B</option></select>' +
-        '<button class="btn btn-sm btn-map-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">🗺️ Toon op kaart</button>' +
-        '<button class="btn btn-primary btn-sm btn-link-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">+ Koppel aan Dag</button>' +
-        '</div></div>' +
-        '<p class="muted" style="margin:8px 0 2px 0;">' + escapeHtml(summaryParts.join(' — ')) + '</p>' +
-        (summaryLineParts.length
-          ? '<p class="muted" style="margin:0 0 6px 0;font-size:0.82rem;"><strong>Samenvatting:</strong> ' + escapeHtml(summaryLineParts.join(' · ')) + '</p>'
-          : '') +
-        '<details style="margin-top:6px;">' +
-        '<summary class="btn btn-sm" style="display:inline-flex;">' + escapeHtml(collapseLabel) + '</summary>' +
-        detailsBodyHtml +
-        '</details>' +
+        '<div class="exc-footer-bar">' +
+          '<details style="margin:0;">' +
+            '<summary class="btn btn-sm" style="display:inline-flex;">' + escapeHtml(collapseLabel) + '</summary>' +
+            detailsBodyHtml +
+          '</details>' +
+          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
+            '<select class="link-day-select" data-exc-id="' + escapeHtml(ex.id) + '" style="width:auto;margin:0;min-height:34px;padding:4px 8px;max-width:210px;">' + buildDayOptions((bestDay || {}).id) + '</select>' +
+            '<select class="link-plan-select" data-exc-id="' + escapeHtml(ex.id) + '" style="width:auto;margin:0;min-height:34px;padding:4px 8px;"><option value="A">Plan A</option><option value="B">Plan B</option></select>' +
+            '<button class="btn btn-sm btn-map-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">🗺️ Toon op kaart</button>' +
+            '<button class="btn btn-primary btn-sm btn-link-exc" data-exc-id="' + escapeHtml(ex.id) + '" type="button">+ Koppel aan Dag</button>' +
+          '</div>' +
+        '</div>' +
         '</div>';
     }).join('');
 
