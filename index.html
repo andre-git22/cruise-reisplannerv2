@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v4.6</title>
+  <title>Cruise &amp; Stedentrip Planner v4.7</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -309,6 +309,10 @@
     .exc-table .col-main { width: 22%; position: sticky; left: 0; background: #fff; z-index: 2; box-shadow: 2px 0 6px rgba(15,61,94,0.06); }
     .exc-table th:first-child { position: sticky; left: 0; background: #f4f7f9; z-index: 3; }
     .exc-route-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 0.76rem; font-weight: 600; color: var(--primary); background: #eef4f7; padding: 2px 8px; border-radius: 6px; margin: 4px 4px 0 0; }
+    .exc-timer-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 0.88rem; }
+    .exc-timer-bar.ok { background: var(--ok-bg); border-color: #a9dfbf; color: var(--ok-text); }
+    .exc-timer-clock { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; font-size: 1.05rem; }
+    .exc-transit-box { background: #f4f8fa; border: 1px solid #d5e5e8; border-left: 3px solid var(--accent); border-radius: 6px; padding: 6px 8px; margin-top: 6px; font-size: 0.78rem; line-height: 1.38; color: var(--text); }
     .exc-table .col-approach { width: 22%; }
     .exc-table .col-diy { width: 22%; }
     .exc-table .col-diff { width: 20%; font-weight: 600; color: var(--text); }
@@ -324,7 +328,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v4.6</span>
+      <span class="badge badge-version" id="versionBadge">v4.7</span>
       <span class="badge badge-online" id="onlineBadge"><span class="status-dot"></span>Online</span>
     </div>
     <div class="header-controls">
@@ -348,7 +352,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v4.6</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v4.7</strong>
       <p>Kies bovenaan een reis, bekijk de uitgebreide reisbeschrijving, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -422,6 +426,7 @@
           <button class="btn btn-accent btn-sm" type="submit">Excursie opslaan</button>
         </form>
       </details>
+      <div id="excursionTimerBanner"></div>
       <div class="filter-row" id="excursionFilters">
         <button class="filter-btn active" data-filter="all" type="button">Alle</button>
         <button class="filter-btn" data-filter="diy" type="button">Zelfstandig</button>
@@ -548,7 +553,7 @@
 <div id="intakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
   <div class="modal" style="max-width:760px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v4.6)</h2>
+      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v4.7)</h2>
       <button class="btn btn-sm" id="btnCloseIntake" type="button">Sluiten</button>
     </div>
     <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 4</p>
@@ -677,7 +682,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '4.6';
+  const APP_VERSION = '4.7';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -898,6 +903,7 @@
           diyMeta: 'Ca. €20–€45 p.p. totaal (incl. trein en ticket)',
           diff: 'Aanzienlijk voordeliger dan georganiseerde bustours, met de vrijheid om eigen pauzes en fotostops te maken',
           verdict: 'Ja — zelf doen',
+          howToGetThere: 'Trein C-2/Media Distancia vanaf Málaga María Zambrano naar El Chorro (ca. 50–60 min), daarna officiële pendelbus (20 min) naar de Noord-ingang bij Ardales.',
           note: 'Boek zowel het tijdslot als de trein tijdig vooruit; op 31 dec en 1 jan gesloten en paraplu’s zijn verboden. Gepland op 6 jan 2027 (14:40).',
           diyGuide: {
             startPoint: { name: 'Estación de Málaga María Zambrano', lat: 36.7116, lng: -4.4316 },
@@ -925,6 +931,7 @@
           diyMeta: 'Gratis wandeling · Bus terug ca. €1,40 p.p.',
           diff: 'Maximale vrijheid langs zee met directe toegang tot lokale chiringuitos (espetos de sardinas)',
           verdict: 'Ja — zelf doen',
+          howToGetThere: 'Te voet vanaf Muelle Uno / vuurtoren La Farola oostwaarts langs de boulevard (vlakke route). Terug naar het centrum met EMT-bus 3 of 11.',
           note: 'Vlakke, rolstoel- en wandelaarvriendelijke boulevard langs kleine zandbaaien.',
           diyGuide: {
             startPoint: { name: 'Muelle Uno / Vuurtoren La Farola', lat: 36.7146, lng: -4.4112 },
@@ -1003,6 +1010,8 @@
           diyMeta: 'Gratis · Flexibele terugkeer met 90 min all-aboard buffer',
           diff: 'Bespaart al snel €40+ p.p. en geeft directe vrijheid om zelf te lunchen of eerder terug aan boord te gaan',
           verdict: 'Ja — zelf doen',
+          howToGetThere: 'Direct vanaf de uitgang van de La Romana Cruise Terminal rechtsaf de gemarkeerde voetgangersroute langs de zeeboulevard volgen (ca. 10–15 min naar het centrum).',
+          returnBy: '19:30 (buffer 90 min vóór all-aboard 21:00)',
           note: 'Op korte loopafstand vanaf de terminal. Houd altijd je scheepskaart en paspoort/ID bij de hand.',
           diyGuide: {
             startPoint: { name: 'La Romana Cruise Terminal', lat: 18.4148, lng: -68.9604 },
@@ -1228,6 +1237,8 @@
           diy: ex.diy || ex.route || '',
           diyMeta: ex.diyMeta || '',
           diff: ex.diff || ex.verdictNote || '',
+          howToGetThere: ex.howToGetThere || ex.transport || ex.access || ex.routeInfo || '',
+          returnBy: ex.returnBy || ex.allAboard || '',
           note: ex.note || ex.description || ex.details || ex.summary || '',
           diyGuide: ex.diyGuide || null
         });
@@ -1667,8 +1678,57 @@
     });
   }
 
+  function renderExcursionTimer(trip) {
+    const banner = document.getElementById('excursionTimerBanner');
+    if (!banner || !trip) return;
+    const isCruise = trip.type === 'cruise' || trip.type === 'combo';
+    const us = getUserState(trip.id);
+    const activeDay = (trip.days || []).find(d => d.id === us.activeDayId) || (trip.days || []).find(d => d.allAboard) || (trip.days || [])[0];
+    const bufferMin = Number((trip.meta && trip.meta.allAboardBufferMin) || 90);
+    if (!activeDay || !activeDay.allAboard) {
+      if (isCruise) {
+        banner.innerHTML = '<div class="exc-timer-bar ok"><div><strong>⏱ Excursie-timer (terug aan boord):</strong> Geen all-aboard tijd voor deze dag ingesteld · Standaard veiligheidsbuffer: <strong>' + escapeHtml(bufferMin) + ' min</strong> vóór vertrek.</div></div>';
+      } else {
+        banner.innerHTML = '';
+      }
+      return;
+    }
+    const parts = String(activeDay.allAboard).match(/(\d{1,2}):(\d{2})/);
+    let safeReturnStr = '';
+    if (parts) {
+      const totalMin = Number(parts[1]) * 60 + Number(parts[2]) - bufferMin;
+      const wrapped = ((totalMin % 1440) + 1440) % 1440;
+      const hh = String(Math.floor(wrapped / 60)).padStart(2, '0');
+      const mm = String(wrapped % 60).padStart(2, '0');
+      safeReturnStr = hh + ':' + mm;
+    }
+    banner.innerHTML = '<div class="exc-timer-bar">' +
+      '<div><strong>⏱ Terug aan boord (Dag ' + escapeHtml(activeDay.dayNumber) + (activeDay.port ? ' · ' + escapeHtml(activeDay.port) : '') + '):</strong> ' +
+        'All-aboard: <strong>' + escapeHtml(activeDay.allAboard) + '</strong> · ' +
+        (safeReturnStr ? ('Advies vertrek terug naar schip: <strong>' + escapeHtml(safeReturnStr) + '</strong> (' + escapeHtml(bufferMin) + ' min buffer)') : ('Buffer: ' + escapeHtml(bufferMin) + ' min')) +
+      '</div>' +
+      '<span class="exc-timer-clock" id="excLiveCountdown"></span>' +
+    '</div>';
+    if (activeDay.date && parts) {
+      const tz = (trip.meta && trip.meta.timezoneOffset) || '+00:00';
+      const targetMs = new Date(activeDay.date + 'T' + parts[1].padStart(2, '0') + ':' + parts[2] + ':00' + tz).getTime();
+      const clockEl = document.getElementById('excLiveCountdown');
+      if (clockEl && !isNaN(targetMs)) {
+        const diffMin = Math.floor((targetMs - Date.now()) / 60000);
+        if (diffMin > 0 && diffMin < 60 * 24) {
+          clockEl.textContent = 'Nog ' + Math.floor(diffMin / 60) + 'u ' + (diffMin % 60) + 'm';
+        } else if (diffMin >= 60 * 24) {
+          clockEl.textContent = 'Over ' + Math.floor(diffMin / (60 * 24)) + ' dgn';
+        } else {
+          clockEl.textContent = 'Verlopen';
+        }
+      }
+    }
+  }
+
   function renderExcursions() {
     const trip = getActiveTrip(); if (!trip) return;
+    renderExcursionTimer(trip);
     const listEl = document.getElementById('excursionsList');
     const all = Array.isArray(trip.excursions) ? trip.excursions : [];
     const filtered = all.filter(ex => {
@@ -1689,9 +1749,12 @@
         ex.totalDistanceKm ? ('<span class="exc-route-pill">📏 ' + escapeHtml(ex.totalDistanceKm) + ' km</span>') : '',
         ex.totalDuration ? ('<span class="exc-route-pill">⏱ ' + escapeHtml(ex.totalDuration) + '</span>') : ''
       ].filter(Boolean).join('');
+      const transitHtml = (ex.howToGetThere ? '<div class="exc-transit-box"><strong>🚆 Hoe kom je er:</strong> ' + escapeHtml(ex.howToGetThere) + '</div>' : '') +
+        (ex.returnBy ? '<div style="margin-top:4px;"><span class="badge badge-warn">⏱ Terug aan boord: ' + escapeHtml(ex.returnBy) + '</span></div>' : '');
       const colMain = '<div class="exc-col-title">' + escapeHtml(ex.name) + '</div>' +
         (dayPort ? '<div style="margin-top:4px;"><span class="badge badge-accent">' + escapeHtml(dayPort) + '</span></div>' : '') +
         (routeBadges ? '<div style="margin-top:2px;">' + routeBadges + '</div>' : '') +
+        transitHtml +
         (ex.note ? '<div class="exc-col-note">' + escapeHtml(ex.note) + '</div>' : '');
 
       const colApproach = '<div>' + escapeHtml(ex.rec || ex.type || 'Zelfstandig') + '</div>' +
