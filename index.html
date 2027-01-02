@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v5.1</title>
+  <title>Cruise &amp; Stedentrip Planner v5.2</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -205,7 +205,7 @@
 
     .map-container {
       width: 100%; height: 400px; border-radius: 10px; border: 1px solid var(--border);
-      background: #eef4f7; overflow: hidden; position: relative;
+      background: #eef4f7; overflow: hidden; position: relative; touch-action: none;
     }
     .map-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
     .map-stop-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 8px; border-bottom: 1px solid #eef2f5; font-size: 0.84rem; }
@@ -329,7 +329,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v5.1</span>
+      <span class="badge badge-version" id="versionBadge">v5.2</span>
       <span class="badge badge-online" id="onlineBadge"><span class="status-dot"></span>Online</span>
     </div>
     <div class="header-controls">
@@ -353,7 +353,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v5.1</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v5.2</strong>
       <p>Kies bovenaan een reis, bekijk de uitgebreide reisbeschrijving, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -379,6 +379,9 @@
           <div class="map-controls-row">
             <button class="btn btn-sm" id="btnMapStyleDesktop" type="button">Stijl: Standaard</button>
             <button class="btn btn-sm" id="btnMapLabelsDesktop" type="button">Toon labels</button>
+            <button class="btn btn-sm" id="btnMapZoomInDesktop" type="button" title="Inzoomen">+</button>
+            <button class="btn btn-sm" id="btnMapZoomOutDesktop" type="button" title="Uitzoomen">−</button>
+            <span class="badge badge-version" id="mapZoomBadgeDesktop" style="background:#eef2f5;color:#1c2833;">100%</span>
           </div>
           <div id="desktopMap" class="map-container"></div>
           <p class="muted" id="mapCaption" style="margin:8px 0 0 0;"></p>
@@ -401,6 +404,9 @@
       <div class="map-controls-row">
         <button class="btn btn-sm" id="btnMapStyleMobile" type="button">Stijl: Standaard</button>
         <button class="btn btn-sm" id="btnMapLabelsMobile" type="button">Toon labels</button>
+        <button class="btn btn-sm" id="btnMapZoomInMobile" type="button" title="Inzoomen">+</button>
+        <button class="btn btn-sm" id="btnMapZoomOutMobile" type="button" title="Uitzoomen">−</button>
+        <span class="badge badge-version" id="mapZoomBadgeMobile" style="background:#eef2f5;color:#1c2833;">100%</span>
       </div>
       <div id="mobileMap" class="map-container" style="height:62vh;"></div>
       <p class="muted" id="mapCaptionMobile" style="margin:8px 0 0 0;"></p>
@@ -422,6 +428,7 @@
           <input type="hidden" id="mExcEditId" value="">
           <div class="form-grid">
             <div><label for="mExcName">Naam excursie</label><input type="text" id="mExcName" required placeholder="bijv. Ronda dagtrip of Bodega-tour"></div>
+            <div><label for="mExcDay">Gekoppelde dag</label><select id="mExcDay"><option value="">Geen specifieke dag</option></select></div>
             <div><label for="mExcType">Type</label><select id="mExcType"><option value="Zelfstandig (Te voet / OV)">Zelfstandig (Te voet / OV)</option><option value="Rederij / Tour">Rederij / Tour</option></select></div>
             <div><label for="mExcDur">Duur</label><input type="text" id="mExcDur" placeholder="bijv. 3 uur"></div>
             <div><label for="mExcCost">Richtprijs</label><input type="text" id="mExcCost" placeholder="bijv. €18 p.p. of Gratis"></div>
@@ -492,6 +499,7 @@
       <p class="muted" id="backupStatusInfo" style="margin-top:0;">Backupstatus laden...</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
         <button class="btn btn-accent" id="btnNewTripManage" type="button">+ Nieuwe reis (Intake-wizard)</button>
+        <button class="btn btn-primary" id="btnEditTripManage" type="button">✏️ Reis &amp; dag bewerken</button>
         <button class="btn" id="btnEnrichManage" type="button">✨ Excursies verrijken (AI-vraag)</button>
         <button class="btn" id="btnOpenOverviewManage" type="button">Volledige Reis &amp; Totaalroute</button>
         <button class="btn" id="btnDuplicateTrip" type="button">Reis kopiëren</button>
@@ -560,6 +568,49 @@
   </div>
 </div>
 
+<!-- Edit Trip & Day Modal (v5.2) -->
+<div id="editTripModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="editTripTitle">
+  <div class="modal" style="max-width:760px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+      <h2 id="editTripTitle" style="margin:0;">Reis &amp; geselecteerde dag bewerken</h2>
+      <button class="btn btn-sm" id="btnCloseEditTrip" type="button">Sluiten</button>
+    </div>
+    <form id="editTripForm">
+      <h3 style="margin:0 0 8px 0;">Reisgegevens</h3>
+      <div class="form-grid">
+        <div><label for="edTripTitle">Titel van de reis</label><input type="text" id="edTripTitle" required></div>
+        <div><label for="edTripSubtitle">Ondertitel</label><input type="text" id="edTripSubtitle"></div>
+        <div><label for="edTripAnchor">Ankerpunt / vertrekhaven</label><input type="text" id="edTripAnchor"></div>
+        <div><label for="edTripBuffer">All-aboard buffer (min)</label><input type="number" id="edTripBuffer" min="0" max="360" step="5"></div>
+      </div>
+      <label for="edTripDesc">Uitgebreide reisbeschrijving</label>
+      <textarea id="edTripDesc" style="min-height:80px;"></textarea>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
+      <h3 style="margin:0 0 8px 0;">Geselecteerde dag bewerken</h3>
+      <label for="edDaySelect">Kies dag</label>
+      <select id="edDaySelect"></select>
+      <div class="form-grid">
+        <div><label for="edDayTitle">Dagtitel</label><input type="text" id="edDayTitle"></div>
+        <div><label for="edDayDate">Datum (JJJJ-MM-DD)</label><input type="text" id="edDayDate" placeholder="bijv. 2027-01-06"></div>
+        <div><label for="edDayPort">Haven / Locatie</label><input type="text" id="edDayPort"></div>
+        <div><label for="edDayAllAboard">All-aboard tijd (optioneel)</label><input type="text" id="edDayAllAboard" placeholder="bijv. 19:30"></div>
+        <div><label for="edDayArrival">Aankomst (optioneel)</label><input type="text" id="edDayArrival" placeholder="bijv. 08:00"></div>
+        <div><label for="edDayDeparture">Vertrek (optioneel)</label><input type="text" id="edDayDeparture" placeholder="bijv. 20:00"></div>
+      </div>
+      <label for="edDaySummary">Dagsamenvatting</label>
+      <textarea id="edDaySummary" style="min-height:64px;"></textarea>
+      <label for="edDayPlanBText">Plan B (slecht weer / binnen)</label>
+      <input type="text" id="edDayPlanBText">
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap;">
+        <button class="btn" id="btnCancelEditTrip" type="button">Annuleren</button>
+        <button class="btn btn-accent" type="submit">Wijzigingen opslaan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- Enrich Excursions Modal (v5.1) -->
 <div id="enrichModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="enrichTitle">
   <div class="modal" style="max-width:760px;">
@@ -594,7 +645,7 @@
 <div id="intakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
   <div class="modal" style="max-width:760px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v5.1)</h2>
+      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v5.2)</h2>
       <button class="btn btn-sm" id="btnCloseIntake" type="button">Sluiten</button>
     </div>
     <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 4</p>
@@ -725,7 +776,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '5.1';
+  const APP_VERSION = '5.2';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1433,11 +1484,31 @@
     return climObj;
   }
 
-  const MapUI = { style: 'standaard', showLabels: (typeof window !== 'undefined' ? window.innerWidth >= 768 : true), selectedIndex: null, tileFallbackActive: false };
+  const MapUI = {
+    style: 'standaard',
+    showLabels: (typeof window !== 'undefined' ? window.innerWidth >= 768 : true),
+    selectedIndex: null,
+    tileFallbackActive: false,
+    zoomOffset: 0,
+    panX: 0,
+    panY: 0
+  };
+  function resetMapViewport() {
+    MapUI.zoomOffset = 0;
+    MapUI.panX = 0;
+    MapUI.panY = 0;
+    MapUI.selectedIndex = null;
+  }
+  function adjustMapZoom(delta) {
+    MapUI.zoomOffset = Math.max(-3, Math.min(4, (MapUI.zoomOffset || 0) + delta));
+    renderMapForActiveDayOnly();
+  }
   function updateMapControlButtons() {
     const styleLabel = MapUI.style === 'rustig' ? 'Stijl: Rustig' : 'Stijl: Standaard';
     ['btnMapStyleDesktop','btnMapStyleMobile'].forEach(id => { const b = document.getElementById(id); if (b) { b.textContent = styleLabel; b.classList.toggle('btn-toggle-active', MapUI.style === 'rustig'); } });
     ['btnMapLabelsDesktop','btnMapLabelsMobile'].forEach(id => { const b = document.getElementById(id); if (b) { b.textContent = MapUI.showLabels ? 'Labels: Aan' : 'Toon labels'; b.classList.toggle('btn-toggle-active', MapUI.showLabels); } });
+    const pct = Math.round(Math.pow(2, MapUI.zoomOffset || 0) * 100) + '%';
+    ['mapZoomBadgeDesktop','mapZoomBadgeMobile'].forEach(id => { const z = document.getElementById(id); if (z) z.textContent = pct; });
     const statusText = (!navigator.onLine || MapUI.tileFallbackActive) ? 'Offline SVG-fallback' : (MapUI.style === 'rustig' ? 'Kaart: Rustig' : 'Kaart: Standaard');
     ['mapStatusPill','mapStatusPillMobile'].forEach(id => { const p = document.getElementById(id); if (p) p.textContent = statusText; });
   }
@@ -1464,15 +1535,18 @@
     const lats = valid.map(p => Number(p.lat)), lngs = valid.map(p => Number(p.lng));
     const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
     const centerLat = (minLat + maxLat) / 2, centerLng = (minLng + maxLng) / 2;
-    let zoom = 14;
+    let baseZoom = 14;
     if (valid.length > 1) {
       const padW = Math.max(100, w - 110), padH = Math.max(80, h - 100);
       for (let z = 16; z >= 2; z--) {
         const [x1, y1] = latLngToWorldPx(maxLat, minLng, z), [x2, y2] = latLngToWorldPx(minLat, maxLng, z);
-        if (Math.abs(x2 - x1) <= padW && Math.abs(y2 - y1) <= padH) { zoom = z; break; }
+        if (Math.abs(x2 - x1) <= padW && Math.abs(y2 - y1) <= padH) { baseZoom = z; break; }
       }
     }
-    const [cx, cy] = latLngToWorldPx(centerLat, centerLng, zoom);
+    const zoom = Math.max(2, Math.min(18, baseZoom + (MapUI.zoomOffset || 0)));
+    const [baseCx, baseCy] = latLngToWorldPx(centerLat, centerLng, zoom);
+    const cx = baseCx - (MapUI.panX || 0);
+    const cy = baseCy - (MapUI.panY || 0);
     const project = (lat, lng) => { const [wx, wy] = latLngToWorldPx(lat, lng, zoom); return [w / 2 + (wx - cx), h / 2 + (wy - cy)]; };
     const coords = valid.map(p => project(Number(p.lat), Number(p.lng)));
     const poly = coords.map(c => c[0].toFixed(1) + ',' + c[1].toFixed(1)).join(' ');
@@ -1537,7 +1611,44 @@
         }, { once: true });
       });
     }
-    container.querySelectorAll('.map-pin-g').forEach(g => g.addEventListener('click', ev => { ev.stopPropagation(); const i = Number(g.getAttribute('data-pin-idx')); MapUI.selectedIndex = MapUI.selectedIndex === i ? null : i; renderSvgMap(container, points, captionEl, listEl); }));
+    container.querySelectorAll('.map-pin-g').forEach(g => g.addEventListener('click', ev => { ev.stopPropagation(); if (MapUI._didDrag) return; const i = Number(g.getAttribute('data-pin-idx')); MapUI.selectedIndex = MapUI.selectedIndex === i ? null : i; renderSvgMap(container, points, captionEl, listEl); }));
+    if (!container.dataset.panZoomBound) {
+      container.dataset.panZoomBound = '1';
+      let dragging = false, startX = 0, startY = 0, origPanX = 0, origPanY = 0;
+      const onDown = (clientX, clientY) => {
+        dragging = true;
+        MapUI._didDrag = false;
+        startX = clientX;
+        startY = clientY;
+        origPanX = MapUI.panX || 0;
+        origPanY = MapUI.panY || 0;
+      };
+      const onMove = (clientX, clientY) => {
+        if (!dragging) return;
+        const dx = clientX - startX;
+        const dy = clientY - startY;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) MapUI._didDrag = true;
+        if (MapUI._didDrag) {
+          MapUI.panX = origPanX + dx;
+          MapUI.panY = origPanY + dy;
+          renderSvgMap(container, points, captionEl, listEl);
+        }
+      };
+      const onUp = () => {
+        dragging = false;
+        setTimeout(() => { MapUI._didDrag = false; }, 30);
+      };
+      container.addEventListener('pointerdown', e => {
+        if (e.target.closest('.map-info-card')) return;
+        onDown(e.clientX, e.clientY);
+      });
+      window.addEventListener('pointermove', e => onMove(e.clientX, e.clientY));
+      window.addEventListener('pointerup', onUp);
+      container.addEventListener('wheel', e => {
+        e.preventDefault();
+        adjustMapZoom(e.deltaY < 0 ? 1 : -1);
+      }, { passive: false });
+    }
     container.querySelectorAll('[data-pin-nav]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); if (MapUI.selectedIndex !== null) { MapUI.selectedIndex = Math.max(0, Math.min(valid.length - 1, MapUI.selectedIndex + Number(btn.getAttribute('data-pin-nav')))); renderSvgMap(container, points, captionEl, listEl); } }));
     const closeBtn = container.querySelector('[data-pin-close]');
     if (closeBtn) closeBtn.addEventListener('click', ev => { ev.stopPropagation(); MapUI.selectedIndex = null; renderSvgMap(container, points, captionEl, listEl); });
@@ -1656,6 +1767,7 @@
         '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
           '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">' + excCount + ' excursies</span>' +
           '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">Paklijst ' + donePack + '/' + totalPack.length + '</span>' +
+          '<button class="btn btn-sm" id="btnEditTripSummary" type="button">✏️ Bewerk reis &amp; dag</button>' +
         '</div></div>' +
       descHtml +
       (details.length || highlightsHtml || interestsHtml || m.interestNotes
@@ -1895,8 +2007,19 @@
     }
   }
 
+  function populateManualExcDaySelect(trip) {
+    const sel = document.getElementById('mExcDay');
+    if (!sel || !trip) return;
+    const prev = sel.value;
+    const opts = ['<option value="">Geen specifieke dag</option>']
+      .concat((trip.days || []).map(d => '<option value="' + escapeHtml(d.dayNumber) + '">Dag ' + escapeHtml(d.dayNumber) + (d.title ? (' — ' + escapeHtml(d.title)) : '') + '</option>'));
+    sel.innerHTML = opts.join('');
+    if (prev) sel.value = prev;
+  }
+
   function renderExcursions() {
     const trip = getActiveTrip(); if (!trip) return;
+    populateManualExcDaySelect(trip);
     renderExcursionTimer(trip);
     const listEl = document.getElementById('excursionsList');
     const all = Array.isArray(trip.excursions) ? trip.excursions : [];
@@ -1989,8 +2112,10 @@
     }));
     listEl.querySelectorAll('.btn-edit-exc').forEach(b => b.addEventListener('click', () => {
       const ex = all.find(e => e.id === b.dataset.excId); if (!ex) return;
+      populateManualExcDaySelect(trip);
       document.getElementById('mExcEditId').value = ex.id;
       document.getElementById('mExcName').value = ex.name || '';
+      document.getElementById('mExcDay').value = ex.day ? String(ex.day) : '';
       document.getElementById('mExcType').value = String(ex.type || '').toLowerCase().includes('rederij') ? 'Rederij / Tour' : 'Zelfstandig (Te voet / OV)';
       document.getElementById('mExcDur').value = ex.totalDuration || '';
       document.getElementById('mExcCost').value = ex.estimatedCost || '';
@@ -2261,6 +2386,68 @@
     renderAll();
   }
 
+  function openEditTripModal() {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const us = getUserState(trip.id);
+    const m = trip.meta || {};
+    document.getElementById('edTripTitle').value = m.title || '';
+    document.getElementById('edTripSubtitle').value = m.subtitle || '';
+    document.getElementById('edTripAnchor').value = m.anchor || '';
+    document.getElementById('edTripBuffer').value = Number(m.allAboardBufferMin != null ? m.allAboardBufferMin : 90);
+    document.getElementById('edTripDesc').value = m.description || '';
+
+    const daySel = document.getElementById('edDaySelect');
+    const activeDay = (trip.days || []).find(d => d.id === us.activeDayId) || (trip.days || [])[0];
+    daySel.innerHTML = (trip.days || []).map(d => '<option value="' + escapeHtml(d.id) + '">Dag ' + escapeHtml(d.dayNumber) + (d.title ? (' — ' + escapeHtml(d.title)) : '') + '</option>').join('');
+    if (activeDay) daySel.value = activeDay.id;
+    loadEditDayFields(trip, daySel.value);
+    document.getElementById('editTripModal').classList.add('open');
+  }
+
+  function loadEditDayFields(trip, dayId) {
+    const day = (trip.days || []).find(d => d.id === dayId);
+    if (!day) return;
+    document.getElementById('edDayTitle').value = day.title || '';
+    document.getElementById('edDayDate').value = day.date || '';
+    document.getElementById('edDayPort').value = day.port || '';
+    document.getElementById('edDayAllAboard').value = day.allAboard || '';
+    document.getElementById('edDayArrival').value = day.arrival || '';
+    document.getElementById('edDayDeparture').value = day.departure || '';
+    document.getElementById('edDaySummary').value = day.summary || '';
+    document.getElementById('edDayPlanBText').value = day.planBText || '';
+  }
+
+  async function saveEditTripModal(e) {
+    e.preventDefault();
+    const trip = getActiveTrip();
+    if (!trip) return;
+    await createAutoBackup('Voor bewerken reis & dag');
+    trip.meta = Object.assign({}, trip.meta || {}, {
+      title: document.getElementById('edTripTitle').value.trim() || trip.meta.title || 'Reis',
+      subtitle: document.getElementById('edTripSubtitle').value.trim(),
+      anchor: document.getElementById('edTripAnchor').value.trim(),
+      allAboardBufferMin: Math.max(0, Number(document.getElementById('edTripBuffer').value || 0)),
+      description: document.getElementById('edTripDesc').value.trim()
+    });
+    const dayId = document.getElementById('edDaySelect').value;
+    const day = (trip.days || []).find(d => d.id === dayId);
+    if (day) {
+      day.title = document.getElementById('edDayTitle').value.trim() || day.title;
+      day.date = document.getElementById('edDayDate').value.trim();
+      day.port = document.getElementById('edDayPort').value.trim();
+      day.allAboard = document.getElementById('edDayAllAboard').value.trim();
+      day.arrival = document.getElementById('edDayArrival').value.trim();
+      day.departure = document.getElementById('edDayDeparture').value.trim();
+      day.summary = document.getElementById('edDaySummary').value.trim();
+      day.planBText = document.getElementById('edDayPlanBText').value.trim();
+    }
+    await saveTrip(trip);
+    document.getElementById('editTripModal').classList.remove('open');
+    showToast('Reis- en daggegevens opgeslagen');
+    renderAll();
+  }
+
   async function init() {
     await openDb();
     let trips = await idbGetAll('tripData');
@@ -2274,6 +2461,17 @@
     document.getElementById('tripSelector').addEventListener('change', e => { State.activeTripId = e.target.value; MapUI.selectedIndex = null; renderAll(); });
     document.querySelectorAll('.nav-btn, .bnav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     document.getElementById('btnOpenOverviewManage').addEventListener('click', () => switchTab('overzicht'));
+    document.getElementById('btnEditTripManage').addEventListener('click', openEditTripModal);
+    document.getElementById('btnCloseEditTrip').addEventListener('click', () => document.getElementById('editTripModal').classList.remove('open'));
+    document.getElementById('btnCancelEditTrip').addEventListener('click', () => document.getElementById('editTripModal').classList.remove('open'));
+    document.getElementById('edDaySelect').addEventListener('change', e => {
+      const trip = getActiveTrip();
+      if (trip) loadEditDayFields(trip, e.target.value);
+    });
+    document.getElementById('editTripForm').addEventListener('submit', saveEditTripModal);
+    document.addEventListener('click', e => {
+      if (e.target && e.target.id === 'btnEditTripSummary') openEditTripModal();
+    });
     document.querySelectorAll('#excursionFilters .filter-btn').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('#excursionFilters .filter-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); State.excursionFilter = b.dataset.filter; renderExcursions(); }));
 
     document.getElementById('manualExcursionForm').addEventListener('submit', async e => {
@@ -2283,8 +2481,10 @@
       if (!name) return;
       trip.excursions = Array.isArray(trip.excursions) ? trip.excursions : [];
       const editId = document.getElementById('mExcEditId').value;
+      const dayVal = document.getElementById('mExcDay').value;
       const payload = {
         name,
+        day: dayVal ? Number(dayVal) : null,
         type: document.getElementById('mExcType').value,
         totalDuration: document.getElementById('mExcDur').value.trim(),
         estimatedCost: document.getElementById('mExcCost').value.trim(),
@@ -2438,8 +2638,12 @@
     document.getElementById('importFileInput').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => handleJsonImport(r.result); r.readAsText(f, 'UTF-8'); });
     document.getElementById('btnImportPastedJson').addEventListener('click', () => { const t = document.getElementById('jsonPasteArea').value.trim(); if (t) handleJsonImport(t); });
 
-    document.getElementById('btnZoomFitDesktop').addEventListener('click', () => { MapUI.selectedIndex = null; renderMapForActiveDayOnly(); });
-    document.getElementById('btnZoomFitMobile').addEventListener('click', () => { MapUI.selectedIndex = null; renderMapForActiveDayOnly(); });
+    document.getElementById('btnZoomFitDesktop').addEventListener('click', () => { resetMapViewport(); renderMapForActiveDayOnly(); });
+    document.getElementById('btnZoomFitMobile').addEventListener('click', () => { resetMapViewport(); renderMapForActiveDayOnly(); });
+    document.getElementById('btnMapZoomInDesktop').addEventListener('click', () => adjustMapZoom(1));
+    document.getElementById('btnMapZoomOutDesktop').addEventListener('click', () => adjustMapZoom(-1));
+    document.getElementById('btnMapZoomInMobile').addEventListener('click', () => adjustMapZoom(1));
+    document.getElementById('btnMapZoomOutMobile').addEventListener('click', () => adjustMapZoom(-1));
     ['btnMapStyleDesktop','btnMapStyleMobile'].forEach(id => document.getElementById(id).addEventListener('click', () => { MapUI.style = MapUI.style === 'standaard' ? 'rustig' : 'standaard'; MapUI.tileFallbackActive = false; renderMapForActiveDayOnly(); }));
     ['btnMapLabelsDesktop','btnMapLabelsMobile'].forEach(id => document.getElementById(id).addEventListener('click', () => { MapUI.showLabels = !MapUI.showLabels; renderMapForActiveDayOnly(); }));
 
