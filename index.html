@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v4.9</title>
+  <title>Cruise &amp; Stedentrip Planner v5.0</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -329,7 +329,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v4.9</span>
+      <span class="badge badge-version" id="versionBadge">v5.0</span>
       <span class="badge badge-online" id="onlineBadge"><span class="status-dot"></span>Online</span>
     </div>
     <div class="header-controls">
@@ -353,7 +353,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v4.9</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v5.0</strong>
       <p>Kies bovenaan een reis, bekijk de uitgebreide reisbeschrijving, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -560,7 +560,7 @@
 <div id="intakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
   <div class="modal" style="max-width:760px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v4.9)</h2>
+      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v5.0)</h2>
       <button class="btn btn-sm" id="btnCloseIntake" type="button">Sluiten</button>
     </div>
     <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 4</p>
@@ -691,7 +691,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '4.9';
+  const APP_VERSION = '5.0';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -999,6 +999,19 @@
           planBText: 'Wellness, lezing of theatervoorstelling.',
           planA: [
             { id: 'ms1-2', time: '10:00', title: 'Ochtendwandeling dek', description: 'Frisse zeelucht en uitzicht over de Caribbean.', location: 'Mein Schiff 1', lat: 18.1000, lng: -68.5000, mode: 'walk', cost: 'Inclusief' }
+          ],
+          planB: []
+        },
+        {
+          id: 'ms1-day-3', dayNumber: 3, date: '2027-11-19', title: 'Havenstop: Boulevard & Historisch Centrum',
+          port: 'Cruisehaven', arrival: '08:00', departure: '21:30',
+          allAboard: '21:00', distance: 'ca. 4,2 km', cost: 'Gratis (lokaal OV optioneel €5 p.p.)',
+          summary: 'Zelfstandige wandeling vanaf de cruise-terminal langs de boulevard naar het historische centrumplein.',
+          planBText: 'Bij een tropische bui: schuilen bij de overdekte markt of een lokaal café nabij het plein.',
+          planA: [
+            { id: 'ms1-3-1', time: '09:30', title: 'Start vanaf cruise-terminal & promenade', description: 'Volg direct na de uitgang de gemarkeerde voetgangersroute langs de zeeboulevard.', location: 'La Romana Cruise Terminal', lat: 18.4180, lng: -68.9640, mode: 'walk', cost: 'Gratis' },
+            { id: 'ms1-3-2', time: '10:00', title: 'Historisch centrum & lokale markt', description: 'Sfeervolle straten, kerkplein en lokale ambacht.', location: 'Centrumplein / Boulevard', lat: 18.4275, lng: -68.9728, mode: 'walk', cost: 'Gratis' },
+            { id: 'ms1-3-3', time: '11:30', title: 'Terugwandeling naar de terminal', description: 'Ruime buffer vóór all-aboard tijd (21:00).', location: 'La Romana Cruise Terminal', lat: 18.4148, lng: -68.9604, mode: 'walk', cost: 'Gratis' }
           ],
           planB: []
         }
@@ -1631,6 +1644,59 @@
     const slots = plan === 'B' ? (day.planB || []) : (day.planA || []);
     const holidayNotice = getHolidayNotice(day.date);
     const dayCostEst = slots.reduce((sum, sl) => sum + parseEuroEstimate(sl.cost), 0);
+    const dayExcursions = (Array.isArray(trip.excursions) ? trip.excursions : []).filter(ex => Number(ex.day) === Number(day.dayNumber));
+    const dayExcursionsHtml = dayExcursions.length ? (
+      '<div class="diy-box" style="margin-top:14px;">' +
+        '<h3 style="margin:0 0 8px 0;">Excursie(s) op Dag ' + escapeHtml(day.dayNumber) + ' (' + dayExcursions.length + ')</h3>' +
+        dayExcursions.map(ex => {
+          const diy = ex.diyGuide;
+          const verdictStr = String((ex.verdict || ex.type || '')).toLowerCase();
+          const isTour = verdictStr.includes('rederij') || verdictStr.includes('tour') || verdictStr.includes('overwegen') || verdictStr.includes('georganiseerd');
+          const priceLabel = ex.estimatedCost || ex.estimatedCostPerPerson || ex.cost || ex.prijs || ex.price || ex.diyMeta || '';
+          const pills = [
+            ex.port ? '<span class="badge badge-accent">Haven: ' + escapeHtml(ex.port) + '</span>' : '',
+            ex.status ? '<span class="badge badge-version" style="background:#eef2f5;color:#1c2833;">' + escapeHtml(ex.status) + '</span>' : '',
+            ex.totalDistanceKm ? '<span class="exc-route-pill">📏 ' + escapeHtml(ex.totalDistanceKm) + ' km</span>' : '',
+            ex.totalDuration ? '<span class="exc-route-pill">⏱ ' + escapeHtml(ex.totalDuration) + '</span>' : '',
+            priceLabel ? '<span class="exc-price-pill">💶 ' + escapeHtml(priceLabel) + '</span>' : '',
+            '<span class="exc-verdict-pill' + (isTour ? ' tour' : '') + '">' + escapeHtml(ex.verdict || ex.type || 'Zelfstandig') + '</span>'
+          ].filter(Boolean).join(' ');
+          const stepsHtml = (diy && Array.isArray(diy.steps) && diy.steps.length)
+            ? '<ol style="margin:6px 0 0 18px;padding:0;font-size:0.84rem;line-height:1.45;">' + diy.steps.map((st, idx) => {
+                const sMeta = [st.time ? ('<strong>' + escapeHtml(st.time) + '</strong>') : '', st.mode ? escapeHtml(st.mode) : '', st.cost ? escapeHtml(st.cost) : ''].filter(Boolean).join(' · ');
+                return '<li style="margin-bottom:4px;"><strong>' + escapeHtml(st.title || ('Stap ' + (st.step || (idx + 1)))) + '</strong>' +
+                  (sMeta ? ' <span class="muted">(' + sMeta + ')</span>' : '') +
+                  (st.highlights ? ' <span class="muted">— ' + escapeHtml(st.highlights) + '</span>' : '') + '</li>';
+              }).join('') + '</ol>' : '';
+          const startUrl = (diy && diy.startPoint) ? buildAppleMapsUrl(diy.startPoint.lat, diy.startPoint.lng, 'walk', diy.startPoint.name) : '';
+          const endUrl = (diy && diy.endPoint) ? buildAppleMapsUrl(diy.endPoint.lat, diy.endPoint.lng, 'walk', diy.endPoint.name) : '';
+          return '<div class="exc-row-card" style="margin-bottom:10px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">' +
+              '<div><div class="exc-col-title">' + escapeHtml(ex.name) + '</div><div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;">' + pills + '</div></div>' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                '<button class="btn btn-sm btn-day-exc-map" data-exc-id="' + escapeHtml(ex.id) + '" type="button">🗺️ Kaart</button>' +
+                '<button class="btn btn-sm btn-day-exc-tab" type="button">Excursies-tab →</button>' +
+              '</div>' +
+            '</div>' +
+            (ex.howToGetThere ? '<div class="exc-transit-box" style="margin-top:8px;"><strong>🚆 Hoe kom je er:</strong> ' + escapeHtml(ex.howToGetThere) + '</div>' : '') +
+            (ex.returnBy ? '<div style="margin-top:6px;"><span class="badge badge-warn">⏱ Terug aan boord: ' + escapeHtml(ex.returnBy) + '</span></div>' : '') +
+            (ex.rec || ex.diy || ex.diff
+              ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:8px;font-size:0.84rem;">' +
+                  (ex.rec ? '<div><strong>Aanpak / Tour:</strong><br>' + escapeHtml(ex.rec) + (ex.recMeta ? '<div class="muted">' + escapeHtml(ex.recMeta) + '</div>' : '') + '</div>' : '') +
+                  (ex.diy ? '<div><strong>Zelfstandig (DIY):</strong><br>' + escapeHtml(ex.diy) + (ex.diyMeta ? '<div class="muted">' + escapeHtml(ex.diyMeta) + '</div>' : '') + '</div>' : '') +
+                  (ex.diff ? '<div><strong>Verschil / Voordeel:</strong><br>' + escapeHtml(ex.diff) + '</div>' : '') +
+                '</div>' : '') +
+            (ex.note ? '<p class="muted" style="margin:8px 0 0 0;font-size:0.84rem;"><strong>Toelichting:</strong> ' + escapeHtml(ex.note) + '</p>' : '') +
+            ((diy && (diy.startPoint || diy.endPoint || stepsHtml))
+              ? '<details style="margin-top:8px;" open><summary style="cursor:pointer;font-weight:700;color:var(--primary);font-size:0.84rem;">Routebeschrijving &amp; stappenplan</summary>' +
+                '<div style="margin-top:6px;font-size:0.84rem;">' +
+                  (diy.startPoint ? '<span><strong>Start:</strong> ' + escapeHtml(diy.startPoint.name || '') + (startUrl ? ' <a href="' + escapeHtml(startUrl) + '" target="_blank" rel="noopener">(Kaart)</a>' : '') + '</span> ' : '') +
+                  (diy.endPoint ? '<span><strong>Eind:</strong> ' + escapeHtml(diy.endPoint.name || '') + (endUrl ? ' <a href="' + escapeHtml(endUrl) + '" target="_blank" rel="noopener">(Kaart)</a>' : '') + '</span>' : '') +
+                  stepsHtml + '</div></details>' : '') +
+          '</div>';
+        }).join('') +
+      '</div>'
+    ) : '';
 
     let slotsHtml = '';
     if (plan === 'B' && !slots.length && day.planBText) slotsHtml = '<div class="diy-box"><strong>Plan B (Slechtweer-alternatief):</strong><p style="margin:6px 0 0 0;">' + escapeHtml(day.planBText) + '</p></div>';
@@ -1664,6 +1730,7 @@
       (day.summary ? '<p style="margin:6px 0;">' + escapeHtml(day.summary) + '</p>' : '') +
       '<div class="plan-toggle"><button type="button" class="' + (plan === 'A' ? 'active' : '') + '" data-plan="A">Plan A</button><button type="button" class="' + (plan === 'B' ? 'active' : '') + '" data-plan="B">Plan B (Weer)</button></div>' +
       slotsHtml +
+      dayExcursionsHtml +
       '<details style="margin-top:12px;"><summary class="btn btn-sm" style="display:inline-flex;">+ Tijdslot toevoegen aan Plan ' + escapeHtml(plan) + '</summary>' +
       '<form id="addSlotForm" class="diy-box" style="margin-top:8px;">' +
         '<div class="form-grid">' +
@@ -1710,6 +1777,10 @@
         renderDayPlan();
       });
     }
+    wrap.querySelectorAll('.btn-day-exc-map').forEach(b => b.addEventListener('click', () => {
+      const ex = dayExcursions.find(e => e.id === b.dataset.excId); if (ex) openExcursionMap(ex);
+    }));
+    wrap.querySelectorAll('.btn-day-exc-tab').forEach(b => b.addEventListener('click', () => switchTab('excursies')));
     const noteEl = document.getElementById('dayNoteArea');
     if (noteEl) noteEl.addEventListener('input', () => { us.notes[day.id] = noteEl.value; saveUserState(trip.id); });
     const dIdx = trip.days.findIndex(d => d.id === day.id);
