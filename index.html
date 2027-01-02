@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Cruise &amp; Stedentrip Planner v5.0</title>
+  <title>Cruise &amp; Stedentrip Planner v5.1</title>
   <meta name="theme-color" content="#0f3d5e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -329,7 +329,7 @@
   <div class="header-inner">
     <div class="brand">
       <h1>Cruise &amp; Stedentrip Planner</h1>
-      <span class="badge badge-version" id="versionBadge">v5.0</span>
+      <span class="badge badge-version" id="versionBadge">v5.1</span>
       <span class="badge badge-online" id="onlineBadge"><span class="status-dot"></span>Online</span>
     </div>
     <div class="header-controls">
@@ -353,7 +353,7 @@
 <main class="main-container">
   <div id="onboardingBanner" class="onboarding" style="display:none;">
     <div>
-      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v5.0</strong>
+      <strong>Welkom bij de Cruise &amp; Stedentrip Planner v5.1</strong>
       <p>Kies bovenaan een reis, bekijk de uitgebreide reisbeschrijving, schakel tussen Plan A &amp; Plan B, gebruik zelfstandige DIY-routes op de kaart en bewaar alles veilig offline in IndexedDB.</p>
     </div>
     <button class="btn btn-sm" id="btnDismissOnboarding" type="button">Sluiten</button>
@@ -413,6 +413,9 @@
     <div class="card">
       <h2>Excursies &amp; Zelfstandige DIY-routes</h2>
       <p class="muted" style="margin-top:0;">Voeg handmatig een excursie toe, filter op type en bekijk routes op de kaart.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
+        <button class="btn btn-accent btn-sm" id="btnEnrichExcursions" type="button">✨ Extra excursie-info ophalen (AI-vraag + JSON)</button>
+      </div>
       <details id="manualExcursionDetails" style="margin-bottom:12px;">
         <summary class="btn btn-primary btn-sm" style="display:inline-flex;">+ Handmatig excursie toevoegen</summary>
         <form id="manualExcursionForm" class="diy-box" style="margin-top:8px;">
@@ -489,6 +492,7 @@
       <p class="muted" id="backupStatusInfo" style="margin-top:0;">Backupstatus laden...</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
         <button class="btn btn-accent" id="btnNewTripManage" type="button">+ Nieuwe reis (Intake-wizard)</button>
+        <button class="btn" id="btnEnrichManage" type="button">✨ Excursies verrijken (AI-vraag)</button>
         <button class="btn" id="btnOpenOverviewManage" type="button">Volledige Reis &amp; Totaalroute</button>
         <button class="btn" id="btnDuplicateTrip" type="button">Reis kopiëren</button>
         <button class="btn btn-danger" id="btnDeleteTrip" type="button">Actieve reis verwijderen</button>
@@ -556,11 +560,41 @@
   </div>
 </div>
 
+<!-- Enrich Excursions Modal (v5.1) -->
+<div id="enrichModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="enrichTitle">
+  <div class="modal" style="max-width:760px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+      <div>
+        <h2 id="enrichTitle" style="margin:0;">Extra excursie-informatie ophalen voor bestaande trip</h2>
+        <p class="muted" id="enrichSubtitle" style="margin:2px 0 0 0;"></p>
+      </div>
+      <button class="btn btn-sm" id="btnCloseEnrich" type="button">Sluiten</button>
+    </div>
+    <div class="diy-box" style="margin-top:0;margin-bottom:12px;">
+      <strong>Zo werkt het (zonder dataverlies):</strong>
+      <p class="muted" style="margin:4px 0 0 0;">1. Kopieer de onderstaande AI-vraag met de actuele dagen &amp; excursies van deze trip.<br>2. Plak de vraag in de chat en ontvang een JSON met de extra excursie-details (<code>howToGetThere</code>, <code>rec</code>, <code>diy</code>, <code>diff</code>, <code>verdict</code>, <code>returnBy</code>, <code>note</code> en <code>diyGuide</code>).<br>3. Plak het JSON-antwoord hieronder en klik op <strong>Samenvoegen met actieve trip</strong>. Bestaande dagen, paklijst en notities blijven intact.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+      <button class="btn btn-primary btn-sm" id="btnCopyEnrichPrompt" type="button">Kopieer AI-vraag + tripdata</button>
+      <button class="btn btn-sm" id="btnCopyEnrichJsonOnly" type="button">Kopieer alleen excursie-JSON</button>
+    </div>
+    <label for="enrichPromptPreview">AI-opdracht (incl. bestaande dagen &amp; excursies)</label>
+    <textarea id="enrichPromptPreview" readonly style="min-height:160px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.78rem;"></textarea>
+    <div class="diy-box" style="margin-top:10px;">
+      <label for="enrichResultJson">Plak hier de ontvangen JSON (volledige trip-JSON óf alleen <code>{"excursions": [...]}</code>)</label>
+      <textarea id="enrichResultJson" placeholder='{"excursions": [ { "id": "...", "day": 3, "name": "...", "howToGetThere": "...", "diyGuide": { ... } } ]}' style="min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.78rem;"></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-accent btn-sm" id="btnApplyEnrichJson" type="button">Samenvoegen met actieve trip</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Intake Wizard Modal -->
 <div id="intakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="intakeTitle">
   <div class="modal" style="max-width:760px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v5.0)</h2>
+      <h2 id="intakeTitle" style="margin:0;">Nieuwe reis — Intake-wizard (v5.1)</h2>
       <button class="btn btn-sm" id="btnCloseIntake" type="button">Sluiten</button>
     </div>
     <p class="muted" id="intakeStepLabel" style="margin-top:0;">Stap 1 van 4</p>
@@ -691,7 +725,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '5.0';
+  const APP_VERSION = '5.1';
   const SCHEMA_VERSION = '2.0';
   const DB_NAME = 'cst_planner_db';
   const DB_VERSION = 1;
@@ -1148,7 +1182,19 @@
   function mergeArrayById(existingArr, incomingArr) {
     const map = new Map();
     (Array.isArray(existingArr) ? existingArr : []).forEach(item => { if (item && item.id) map.set(item.id, item); });
-    (Array.isArray(incomingArr) ? incomingArr : []).forEach(item => { if (item && item.id) map.set(item.id, item); });
+    (Array.isArray(incomingArr) ? incomingArr : []).forEach(item => {
+      if (!item || !item.id) return;
+      if (!map.has(item.id)) map.set(item.id, item);
+      else {
+        const cur = map.get(item.id);
+        const merged = Object.assign({}, cur);
+        Object.keys(item).forEach(k => {
+          const val = item[k];
+          if (val !== null && val !== undefined && val !== '') merged[k] = val;
+        });
+        map.set(item.id, merged);
+      }
+    });
     return Array.from(map.values());
   }
   function mergeTripData(existingTrip, incomingTrip) {
@@ -2135,6 +2181,86 @@
     renderAll();
   }
 
+  function buildEnrichExcursionsPrompt(trip) {
+    const daysCompact = (trip.days || []).map(d => ({
+      dayNumber: d.dayNumber, date: d.date || '', title: d.title || '',
+      port: d.port || '', arrival: d.arrival || '', departure: d.departure || '',
+      allAboard: d.allAboard || '', isSeaDay: Boolean(d.isSeaDay)
+    }));
+    const excCompact = (trip.excursions || []).map(ex => ({
+      id: ex.id, name: ex.name, day: ex.day || null, port: ex.port || '',
+      type: ex.type || '', totalDistanceKm: ex.totalDistanceKm || null,
+      totalDuration: ex.totalDuration || '', estimatedCost: ex.estimatedCost || '',
+      hasDiyGuide: Boolean(ex.diyGuide && Array.isArray(ex.diyGuide.steps) && ex.diyGuide.steps.length)
+    }));
+    const payload = {
+      tripId: trip.id,
+      type: trip.type,
+      title: (trip.meta && trip.meta.title) || '',
+      allAboardBufferMin: (trip.meta && trip.meta.allAboardBufferMin) || 90,
+      days: daysCompact,
+      existingExcursions: excCompact
+    };
+    return [
+      'Je bent een ervaren reis- en cruisespecialist.',
+      'Vul voor onderstaande BESTAANDE reis de excursies aan met uitgebreide, praktische informatie.',
+      'Behoud de exacte "id" van bestaande excursies en koppel elke excursie met "day" aan het juiste dayNumber.',
+      '',
+      'Vul per excursie zoveel mogelijk van deze velden in:',
+      '- id, name, day (nummer), port, type, status, totalDistanceKm, totalDuration, estimatedCost',
+      '- verdict (bijv. "Ja — zelf doen" of "Overwegen (tour)")',
+      '- rec (aanpak rederij/tour) + recMeta',
+      '- diy (zelfstandige route/OV) + diyMeta',
+      '- diff (verschil/voordeel)',
+      '- howToGetThere (exacte looproute, OV-lijn of pier)',
+      '- returnBy (veilige terugkeertijd incl. buffer vóór all-aboard)',
+      '- note (praktische tips / openingstijden / ticketadvies)',
+      '- diyGuide: { startPoint: { name, lat, lng }, endPoint: { name, lat, lng }, steps: [{ step, time, title, mode, lat, lng, highlights, cost }] }',
+      '',
+      'Geef ALLEEN geldige JSON terug in de vorm: { "excursions": [ ... ] }',
+      '',
+      'Bestaande tripdata:',
+      '```json',
+      JSON.stringify(payload, null, 2),
+      '```'
+    ].join('\n');
+  }
+
+  function openEnrichModal() {
+    const trip = getActiveTrip();
+    if (!trip) return showToast('Geen actieve trip geselecteerd');
+    document.getElementById('enrichSubtitle').textContent = (trip.meta && trip.meta.title) ? ('Actieve trip: ' + trip.meta.title) : '';
+    document.getElementById('enrichPromptPreview').value = buildEnrichExcursionsPrompt(trip);
+    document.getElementById('enrichResultJson').value = '';
+    document.getElementById('enrichModal').classList.add('open');
+  }
+
+  async function applyEnrichJson() {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const rawText = document.getElementById('enrichResultJson').value.trim();
+    if (!rawText) return showToast('Plak eerst de ontvangen JSON');
+    let parsed;
+    try { parsed = JSON.parse(rawText); } catch (e) { return showToast('Ongeldige JSON: ' + e.message); }
+    let incomingExcs = [];
+    if (Array.isArray(parsed)) incomingExcs = parsed;
+    else if (parsed && Array.isArray(parsed.excursions)) incomingExcs = parsed.excursions;
+    else if (parsed && Array.isArray(parsed.excursies)) incomingExcs = parsed.excursies;
+    else if (parsed && parsed.trip && Array.isArray(parsed.trip.excursions)) incomingExcs = parsed.trip.excursions;
+    if (!incomingExcs.length) return showToast('Geen excursies gevonden in JSON');
+
+    await createAutoBackup('Voor verrijken excursies');
+    const normalizedReport = normalizeImportedTrip({
+      id: trip.id, type: trip.type, meta: trip.meta, days: [], excursions: incomingExcs
+    });
+    const normExcs = (normalizedReport.trips[0] && normalizedReport.trips[0].excursions) ? normalizedReport.trips[0].excursions : [];
+    trip.excursions = mergeArrayById(trip.excursions, normExcs);
+    await saveTrip(trip);
+    document.getElementById('enrichModal').classList.remove('open');
+    showToast(normExcs.length + ' excursie(s) samengevoegd met actieve trip');
+    renderAll();
+  }
+
   async function init() {
     await openDb();
     let trips = await idbGetAll('tripData');
@@ -2245,6 +2371,17 @@
 
     document.getElementById('btnNewTripHeader').addEventListener('click', openIntake);
     document.getElementById('btnNewTripManage').addEventListener('click', openIntake);
+    document.getElementById('btnEnrichExcursions').addEventListener('click', openEnrichModal);
+    document.getElementById('btnEnrichManage').addEventListener('click', openEnrichModal);
+    document.getElementById('btnCloseEnrich').addEventListener('click', () => document.getElementById('enrichModal').classList.remove('open'));
+    document.getElementById('btnCopyEnrichPrompt').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(document.getElementById('enrichPromptPreview').value); showToast('AI-vraag + tripdata gekopieerd'); } catch (_) { showToast('Kopiëren mislukt'); }
+    });
+    document.getElementById('btnCopyEnrichJsonOnly').addEventListener('click', async () => {
+      const trip = getActiveTrip(); if (!trip) return;
+      try { await navigator.clipboard.writeText(JSON.stringify({ excursions: trip.excursions || [] }, null, 2)); showToast('Excursie-JSON gekopieerd'); } catch (_) { showToast('Kopiëren mislukt'); }
+    });
+    document.getElementById('btnApplyEnrichJson').addEventListener('click', applyEnrichJson);
     document.getElementById('btnCloseIntake').addEventListener('click', () => document.getElementById('intakeModal').classList.remove('open'));
     document.getElementById('btnCloseExcursionMap').addEventListener('click', () => { document.getElementById('excursionMapModal').classList.remove('open'); MapUI.selectedIndex = null; });
     document.getElementById('btnIntakePrev').addEventListener('click', () => { State.intakeStep = Math.max(1, State.intakeStep - 1); updateIntakeUI(); });
